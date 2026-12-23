@@ -468,7 +468,7 @@ The parser MUST accept all SQL that SQLite accepts, and reject all SQL that SQLi
 
 - GIVEN `CREATE TABLE t (a INTEGER PRIMARY KEY, b TEXT NOT NULL DEFAULT 'x', CHECK (a > 0)) STRICT`, `DROP TABLE IF EXISTS t`, `CREATE UNIQUE INDEX IF NOT EXISTS i ON t (a, b DESC) WHERE a > 0`, and `DROP INDEX IF EXISTS i`
 - WHEN parsed
-- THEN parse succeeds with `CreateTable`/`DropTable`/`CreateIndex`/`DropIndex` AST; `REFERENCES`/`FOREIGN KEY` (deferred to V8), `CREATE VIRTUAL TABLE`, `CREATE TEMP TABLE`, and `ON CONFLICT` resolution clauses are `Unsupported`, not `Invalid`
+- THEN parse succeeds with `CreateTable`/`DropTable`/`CreateIndex`/`DropIndex` AST, including `REFERENCES`/`FOREIGN KEY` declarations (not enforced); `CREATE VIRTUAL TABLE`, `CREATE TEMP TABLE`, and `ON CONFLICT` resolution clauses are `Unsupported`, not `Invalid`
 
 **Tests:** `tests/unit/ddl_parser.rs::test_accept_create_table_basic`, `tests/unit/ddl_parser.rs::test_accept_create_index_basic`, `tests/unit/ddl_parser.rs::test_accept_drop_table`, `tests/unit/ddl_parser.rs::test_accept_drop_index`, `tests/unit/ddl_parser.rs::test_unsupported_create_table_references`
 
