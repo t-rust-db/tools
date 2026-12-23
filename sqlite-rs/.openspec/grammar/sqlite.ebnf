@@ -137,8 +137,14 @@ result-column   ::= "*"                                   (* V2 [parse.y:717 sel
                   | table-name "." "*"                    (* V2 [parse.y selcollist nm DOT STAR] *)
                   | expr [ [ "AS" ] identifier ] ;        (* V2 [parse.y:712 selcollist, :735 as] *)
 
-table-ref       ::= table-name [ [ "AS" ] identifier ]    (* V2 [parse.y:762 seltablist, single-table shape only --
-                                                              no schema-qualifier or INDEXED BY/NOT INDEXED] *)
+table-ref       ::= [ identifier "." ] table-name [ [ "AS" ] identifier ]
+                                                           (* V2 [parse.y:762 seltablist, single-table shape only --
+                                                              no INDEXED BY/NOT INDEXED]; the schema-qualifier is
+                                                              column dialect only (#924): it names a cross-mode
+                                                              engine's SQLite file; the row grammar rejects it *)
+                  | "UNNEST" "(" expr ")" [ [ "AS" ] identifier [ "(" identifier ")" ] ]
+                                                           (* column dialect only, #802: expands a list column; the row
+                                                              grammar parses it and codegen::row rejects it *)
                   | "(" select-stmt ")" [ "AS" ] identifier
                                                            (* V4 [parse.y:762 seltablist LP select RP as, #257 --
                                                               this codebase requires the alias SQLite itself
@@ -309,14 +315,28 @@ column-constraint ::= "NOT" "NULL"                                        (* V3 
                     | "UNIQUE"                                            (* V3 *)
                     | "DEFAULT" ( literal-value | "(" expr ")" )          (* V3 *)
                     | "CHECK" "(" expr ")"                                (* V3 *)
-                    | "COLLATE" collation-name ;                         (* V3; FK REFERENCES V8; GENERATED V10;
+                    | "COLLATE" collation-name                           (* V3 *)
+                    | foreign-key-clause                                 (* V8 [parse.y ccons] *)
+                    | defer-clause ;                                     (* V8; GENERATED V10;
                                                                              ON CONFLICT resolution after NOT NULL/
                                                                              PRIMARY KEY/UNIQUE not yet supported *)
 
 table-constraint ::= [ "CONSTRAINT" identifier ]
                      ( "PRIMARY" "KEY" "(" indexed-column { "," indexed-column } ")"
                      | "UNIQUE" "(" indexed-column { "," indexed-column } ")"
-                     | "CHECK" "(" expr ")" ) ;                           (* V3; FOREIGN KEY V8 *)
+                     | "CHECK" "(" expr ")"                               (* V3 *)
+                     | "FOREIGN" "KEY" "(" column-name { "," column-name } ")"
+                       foreign-key-clause ) ;                             (* V8 [parse.y tcons] *)
+
+foreign-key-clause ::= "REFERENCES" table-name [ "(" column-name { "," column-name } ")" ]
+                       { "MATCH" identifier
+                       | "ON" ( "INSERT" | "DELETE" | "UPDATE" ) foreign-key-action }
+                       [ defer-clause ] ;                                 (* V8 [parse.y refargs];
+                                                                             declaration only, not enforced *)
+
+foreign-key-action ::= "SET" "NULL" | "SET" "DEFAULT" | "CASCADE" | "RESTRICT" | "NO" "ACTION" ;
+
+defer-clause    ::= [ "NOT" ] "DEFERRABLE" [ "INITIALLY" ( "DEFERRED" | "IMMEDIATE" ) ] ;
 
 indexed-column  ::= expr [ "ASC" | "DESC" ] ;                             (* V3 [parse.y sortlist];
                                                                              expr already covers optional COLLATE
