@@ -199,6 +199,7 @@ mod tests {
     fn schema(name: &str, columns: &[&str]) -> TableSchema {
         let columns: Vec<String> = columns.iter().map(|s| s.to_string()).collect();
         TableSchema {
+            partial_indexes: Vec::new(),
             name: name.to_string(),
             root_page: 2,
             database: 0,

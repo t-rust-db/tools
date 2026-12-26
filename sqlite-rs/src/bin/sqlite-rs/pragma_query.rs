@@ -453,6 +453,7 @@ mod tests {
     #[test]
     fn primary_key_columns_inline_and_table_level() {
         let mut schema = TableSchema {
+            partial_indexes: Vec::new(),
             name: "t".to_string(),
             root_page: 2,
             database: 0,

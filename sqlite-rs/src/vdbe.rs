@@ -139,14 +139,17 @@ fn implicit_commit(vm: &Vm, pager: &Rc<RefCell<crate::pager::Pager>>) -> Result<
     Ok(())
 }
 
+// db-core's adapter, not the local copy (#20): only it reads `WITHOUT ROWID`
+// tables.
 fn read_only_vm<P: PageSource + ?Sized + 'static>(source: Rc<P>, header: DatabaseHeader) -> Vm {
     let mut vm = Vm::new();
     vm.set_text_encoding(header.text_encoding);
-    vm.set_cursor_factory(Box::new(StorageFactory::read_only(
-        Rc::clone(&source),
-        header,
-    )));
-    vm.set_transaction_hook(Box::new(PagerTransaction::read_only(source, header)));
+    vm.set_cursor_factory(Box::new(
+        db_core::engine::row::adapter::StorageFactory::read_only(Rc::clone(&source), header),
+    ));
+    vm.set_transaction_hook(Box::new(
+        db_core::engine::row::adapter::PagerTransaction::read_only(source, header),
+    ));
     vm
 }
 

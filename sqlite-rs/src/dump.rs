@@ -324,6 +324,7 @@ mod tests {
 
     fn schema(sql: &str) -> TableSchema {
         TableSchema {
+            partial_indexes: Vec::new(),
             name: "t".to_string(),
             root_page: 1,
             database: 0,

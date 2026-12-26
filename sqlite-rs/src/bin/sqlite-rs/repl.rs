@@ -61,6 +61,7 @@ use sqlite_rs::schema::{read_schema, read_views, TableSchema};
 use sqlite_rs::vdbe::{execute_transaction_step, execute_with_db};
 use sqlite_rs::vfs::{PageSource, UnixVfs};
 
+use crate::common::create_if_missing;
 use crate::completion::SchemaCompleter;
 use crate::dot_commands::{
     print_databases, print_dump, print_indices, print_schema, print_version, HELP_ENTRIES,
@@ -323,6 +324,10 @@ fn cell_string(v: &Value) -> String {
 }
 
 pub fn run_repl(path: &Path) -> ExitCode {
+    if let Err(e) = create_if_missing(path) {
+        eprintln!("error: {}: {e}", path.display());
+        return ExitCode::FAILURE;
+    }
     let (header, pager) = match dump::open(&UnixVfs, path) {
         Ok(v) => v,
         Err(e) => {
