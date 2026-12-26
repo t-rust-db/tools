@@ -6,6 +6,9 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use sqlite_rs::header::{DatabaseHeader, DEFAULT_PAGE_SIZE};
+use sqlite_rs::vfs::{UnixVfs, Vfs, VfsError};
+
 /// `sqlite3`'s `-csv` mode terminates every row — header included — with
 /// CRLF, per RFC 4180, and `export` matches it so its output is
 /// byte-identical to the oracle's. This is purely a CLI output-layer
@@ -17,6 +20,18 @@ use std::process::ExitCode;
 /// Note `-list` mode (what `dump` emits) uses a bare LF instead — the two
 /// modes genuinely differ, verified against the pinned oracle.
 pub const CSV_ROW_TERMINATOR: &str = "\r\n";
+
+/// Gives `path` an empty database's page 1 when there is no file yet, so
+/// `exec` and `repl` can start on a new name, as `sqlite3` does. The read
+/// subcommands do not call this: a missing file is an error there.
+pub fn create_if_missing(path: &Path) -> Result<(), VfsError> {
+    if matches!(UnixVfs.exists(path), Ok(true)) {
+        return Ok(());
+    }
+    let file = UnixVfs.create_or_open_write(path)?;
+    file.write_at(&DatabaseHeader::new_empty_page1(DEFAULT_PAGE_SIZE), 0)?;
+    Ok(())
+}
 
 pub fn usage_error(expected: &str) -> ExitCode {
     eprintln!("usage: sqlite-rs {expected}");

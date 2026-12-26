@@ -79,3 +79,30 @@ fn exec_leaves_foreign_keys_off_by_default_and_prints_the_check() {
         "edge||node|0\n"
     );
 }
+
+#[test]
+fn repl_creates_a_missing_database() {
+    let dir = std::env::temp_dir().join(format!("sqlite-rs-repl-new-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("new.db");
+
+    // A closed stdin ends the shell at once; `HOME` keeps its history out
+    // of the real one.
+    let out = Command::new(CLI)
+        .arg("repl")
+        .arg(&db)
+        .env("HOME", &dir)
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("XDG_DATA_HOME")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+
+    assert!(out.status.success(), "{out:?}");
+    // One empty page, which the other subcommands accept.
+    assert_eq!(std::fs::metadata(&db).unwrap().len(), 4096);
+    stdout("exec", &db, "CREATE TABLE t(a); INSERT INTO t VALUES (1)");
+    assert_eq!(stdout("query", &db, "SELECT a FROM t"), "1\n");
+    std::fs::remove_dir_all(&dir).ok();
+}

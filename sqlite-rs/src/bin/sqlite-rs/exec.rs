@@ -23,28 +23,16 @@ use std::process::ExitCode;
 
 use db_core::engine::row::RowEngine;
 use db_core::engine::{Cell, Engine};
-use sqlite_rs::header::{DatabaseHeader, DEFAULT_PAGE_SIZE};
 use sqlite_rs::parser::split_statements;
-use sqlite_rs::vfs::{UnixVfs, Vfs};
 
-use crate::common::fatal;
+use crate::common::{create_if_missing, fatal};
 use crate::query::write_list_row;
 
 pub fn run_exec(path: &Path, sql: &str) -> ExitCode {
-    // Unlike `query`/`dump`/`tables`, `exec` is a bootstrap surface: a
-    // script's first statement may be the `CREATE TABLE` that gives the
-    // target file its very first byte, matching stock `sqlite3 <file>
-    // "<sql>"`'s lazy file creation. Write a valid empty-database page 1
-    // up front so `dump::open` below has a header it can actually parse.
-    if !matches!(UnixVfs.exists(path), Ok(true)) {
-        let file = match UnixVfs.create_or_open_write(path) {
-            Ok(f) => f,
-            Err(e) => return fatal(path, &e),
-        };
-        let page1 = DatabaseHeader::new_empty_page1(DEFAULT_PAGE_SIZE);
-        if let Err(e) = file.write_at(&page1, 0) {
-            return fatal(path, &e);
-        }
+    // The script's first statement may be the `CREATE TABLE` that gives
+    // the target file its very first byte.
+    if let Err(e) = create_if_missing(path) {
+        return fatal(path, &e);
     }
 
     // `RowEngine` rather than a bare `Pager`: foreign keys are enforced
