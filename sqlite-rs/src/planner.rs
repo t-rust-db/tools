@@ -107,6 +107,7 @@ mod tests {
         .unwrap();
 
         let schemas = vec![TableSchema {
+            partial_indexes: Vec::new(),
             name: "sqlite_stat1".to_string(),
             root_page: stat1_root,
             database: 0,

@@ -4,10 +4,8 @@
 //! (INSERT/UPDATE/DELETE/CREATE TABLE/DROP TABLE/CREATE INDEX/DROP
 //! INDEX/BEGIN/COMMIT/ROLLBACK) against a writable `Pager` (#215's
 //! write-path CLI surface, extended by #358/#360 to a multi-statement
-//! session: `BEGIN`/a write/`COMMIT` each compile to their own
-//! `Program`, so running a script needs one shared `Pager` and
-//! autocommit flag threaded across them —
-//! [`sqlite_rs::vdbe::execute_transaction_step`] is exactly that).
+//! session), run statement by statement on one [`RowEngine`], so
+//! `BEGIN`/a write/`COMMIT` and `PRAGMA foreign_keys` hold across them.
 //! Matches stock `sqlite3`'s CLI behavior of printing nothing on success
 //! for a bare DML/DDL statement (no `.echo`/`-changes` flag requested).
 //!
@@ -19,21 +17,18 @@
 //! failed), and fine for a scripted/CI caller that wants to know
 //! exactly where a script broke.
 
-use std::cell::RefCell;
+use std::io;
 use std::path::Path;
 use std::process::ExitCode;
-use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_statement;
-use sqlite_rs::dump;
+use db_core::engine::row::RowEngine;
+use db_core::engine::{Cell, Engine};
 use sqlite_rs::header::{DatabaseHeader, DEFAULT_PAGE_SIZE};
 use sqlite_rs::parser::split_statements;
-use sqlite_rs::schema::{read_schema_and_views, TableSchema, ViewSchema};
-use sqlite_rs::vdbe::execute_transaction_step;
 use sqlite_rs::vfs::{UnixVfs, Vfs};
 
 use crate::common::fatal;
+use crate::query::write_list_row;
 
 pub fn run_exec(path: &Path, sql: &str) -> ExitCode {
     // Unlike `query`/`dump`/`tables`, `exec` is a bootstrap surface: a
@@ -52,65 +47,48 @@ pub fn run_exec(path: &Path, sql: &str) -> ExitCode {
         }
     }
 
-    let (header, pager) = match dump::open(&UnixVfs, path) {
-        Ok(v) => v,
+    // `RowEngine` rather than a bare `Pager`: foreign keys are enforced
+    // there, and `PRAGMA foreign_keys` is a property of its session. One
+    // engine for the whole script carries that, and an open transaction,
+    // from statement to statement.
+    let mut engine = match <RowEngine as Engine>::open(path) {
+        Ok(engine) => engine,
         Err(e) => return fatal(path, &e),
     };
-    let pager = Rc::new(RefCell::new(pager));
-
-    let mut autocommit = true;
-    // The decoded catalog, reused across statements (#589): re-reading
-    // `sqlite_master` before every statement (the pre-#589 behavior) is
-    // two b-tree walks per statement even for a script of pure SELECTs.
-    // The cache is dropped after any statement that can change the
-    // schema, so a script that `CREATE TABLE`s and then writes to that
-    // same table still sees a catalog reflecting what already ran.
-    let mut catalog: Option<(Vec<TableSchema>, Vec<ViewSchema>)> = None;
+    let mut stdout = io::stdout().lock();
     for stmt in split_statements(sql) {
-        if catalog.is_none() {
-            let borrowed = pager.borrow();
-            let mut schema_cursor = TableCursor::new(&*borrowed, &header, 1);
-            match read_schema_and_views(&mut schema_cursor, header.text_encoding) {
-                Ok(pair) => catalog = Some(pair),
-                Err(e) => return fatal(path, &e),
-            }
-        }
-        let Some((schemas, views)) = catalog.as_ref() else {
-            // Unreachable: the block above always fills the cache.
-            return ExitCode::FAILURE;
-        };
-
         // `exec` is the write path: a read statement belongs to `query`.
-        // This crate's own dispatch used to reject SELECT as unrecognized;
-        // db-core's (#19) compiles it, so the policy moves here.
         if is_read_statement(&stmt) {
             return fatal(
                 path,
                 &format!("exec does not run read statements; use `sqlite-rs query` for {stmt:?}"),
             );
         }
-        let program = match compile_statement(&stmt, schemas, views) {
-            Ok(p) => p,
+        let result = match engine.run_query(&stmt) {
+            Ok(result) => result,
             Err(e) => return fatal(path, &e),
         };
-
-        match execute_transaction_step(&program, Rc::clone(&pager), header, autocommit) {
-            Ok((_, ac)) => autocommit = ac,
-            Err(e) => return fatal(path, &e),
-        }
-
-        if is_schema_changing(&stmt) {
-            catalog = None;
+        // What a pragma answers (`PRAGMA foreign_key_check`), as `sqlite3`
+        // prints it.
+        for row in result.rows {
+            let cells: Vec<Vec<u8>> = row.iter().map(cell_bytes).collect();
+            if let Err(e) = write_list_row(&mut stdout, &cells) {
+                return fatal(path, &e);
+            }
         }
     }
 
     ExitCode::SUCCESS
 }
 
-/// Whether `stmt` can change the `sqlite_master` catalog — the DDL
-/// dirty flag for the catalog cache above. Deliberately conservative:
-/// any statement starting with `CREATE`/`DROP`/`ALTER` invalidates,
-/// even one that ends up failing or being a no-op.
+fn cell_bytes(cell: &Cell) -> Vec<u8> {
+    match cell {
+        Cell::Null => Vec::new(),
+        other => other.to_string().into_bytes(),
+    }
+}
+
+/// Whether `stmt` reads rows, which is `query`'s job.
 fn is_read_statement(stmt: &str) -> bool {
     let head = stmt
         .split_whitespace()
@@ -118,12 +96,4 @@ fn is_read_statement(stmt: &str) -> bool {
         .map(str::to_ascii_uppercase)
         .unwrap_or_default();
     matches!(head.as_str(), "SELECT" | "WITH" | "EXPLAIN")
-}
-
-fn is_schema_changing(stmt: &str) -> bool {
-    let head = stmt.trim_start();
-    ["CREATE", "DROP", "ALTER"].iter().any(|kw| {
-        head.get(..kw.len())
-            .is_some_and(|h| h.eq_ignore_ascii_case(kw))
-    })
 }

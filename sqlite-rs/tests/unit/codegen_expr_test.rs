@@ -46,6 +46,7 @@ fn one_row_fixture() -> (std::path::PathBuf, TableSchema) {
         .expect("creating scratch fixture db");
     assert!(status.success());
     let schema = TableSchema {
+        partial_indexes: Vec::new(),
         name: "t".to_string(),
         root_page: 2,
         database: 0,
@@ -221,6 +222,7 @@ fn affinity_fixture() -> (std::path::PathBuf, TableSchema) {
         .expect("creating scratch fixture db");
     assert!(status.success());
     let schema = TableSchema {
+        partial_indexes: Vec::new(),
         name: "t".to_string(),
         root_page: 2,
         database: 0,

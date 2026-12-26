@@ -43,6 +43,7 @@ fn schema(sql: &str, columns: &[&str]) -> TableSchema {
         })
         .collect();
     TableSchema {
+        partial_indexes: Vec::new(),
         name: "t".to_string(),
         root_page: 2,
         database: 0,

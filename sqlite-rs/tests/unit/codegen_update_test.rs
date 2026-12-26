@@ -124,6 +124,7 @@ fn rows(
 
 fn schema(sql: &str) -> TableSchema {
     TableSchema {
+        partial_indexes: Vec::new(),
         name: "t".to_string(),
         root_page: 1,
         database: 0,
@@ -142,6 +143,7 @@ fn schema(sql: &str) -> TableSchema {
 
 fn schema_with_columns(sql: &str, columns: &[&str], column_types: &[&str]) -> TableSchema {
     TableSchema {
+        partial_indexes: Vec::new(),
         name: "t".to_string(),
         root_page: 1,
         database: 0,

@@ -157,6 +157,7 @@ fn t1_single_table_where_matches_oracle() {
     }
 
     let schema = TableSchema {
+        partial_indexes: Vec::new(),
         name: "t".to_string(),
         root_page: 2,
         database: 0,
