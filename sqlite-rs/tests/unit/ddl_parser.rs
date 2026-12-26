@@ -306,13 +306,21 @@ fn test_accept_create_table_strict() {
 }
 
 #[test]
-fn test_unsupported_create_table_references() {
-    unsupported_table("CREATE TABLE t (a INTEGER REFERENCES other(id))");
+fn test_create_table_references() {
+    let t = accept_table("CREATE TABLE t (a INTEGER REFERENCES other(id))");
+    assert!(matches!(
+        &t.columns[0].constraints[..],
+        [ColumnConstraint::References(clause)] if clause.table == "other"
+    ));
 }
 
 #[test]
-fn test_unsupported_create_table_foreign_key() {
-    unsupported_table("CREATE TABLE t (a, FOREIGN KEY (a) REFERENCES other(id))");
+fn test_create_table_foreign_key() {
+    let t = accept_table("CREATE TABLE t (a, FOREIGN KEY (a) REFERENCES other(id))");
+    assert!(matches!(
+        &t.constraints[..],
+        [TableConstraint::ForeignKey { columns, .. }] if columns == &["a"]
+    ));
 }
 
 #[test]
