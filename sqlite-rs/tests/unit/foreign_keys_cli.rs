@@ -106,3 +106,64 @@ fn repl_creates_a_missing_database() {
     assert_eq!(stdout("query", &db, "SELECT a FROM t"), "1\n");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// The shell's session keeps `PRAGMA foreign_keys`, and `.schema` and
+/// `.tables` see what the open transaction has created.
+#[test]
+fn repl_enforces_foreign_keys_and_reads_the_open_transaction() {
+    use std::io::Write;
+
+    let dir = std::env::temp_dir().join(format!("sqlite-rs-repl-fk-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("new.db");
+
+    let mut shell = Command::new(CLI)
+        .arg("repl")
+        .arg(&db)
+        .env("HOME", &dir)
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("XDG_DATA_HOME")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    shell
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            b"PRAGMA foreign_keys = ON;\n\
+              PRAGMA foreign_keys;\n\
+              BEGIN;\n\
+              CREATE TABLE node(id INTEGER PRIMARY KEY);\n\
+              CREATE TABLE edge(src INTEGER REFERENCES node);\n\
+              .tables\n\
+              INSERT INTO edge VALUES (9);\n\
+              INSERT INTO node VALUES (1);\n\
+              INSERT INTO edge VALUES (1);\n\
+              COMMIT;\n\
+              SELECT src FROM edge;\n",
+        )
+        .unwrap();
+    let out = shell.wait_with_output().unwrap();
+
+    let printed = String::from_utf8_lossy(&out.stdout);
+    let errors = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(
+        errors.trim(),
+        "Error: FOREIGN KEY constraint failed",
+        "{out:?}"
+    );
+    let lines: Vec<&str> = printed.lines().map(str::trim_end).collect();
+    assert_eq!(lines.first(), Some(&"1"), "{printed}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("edge") && l.contains("node")),
+        "{printed}"
+    );
+    assert_eq!(lines.last(), Some(&"1"), "{printed}");
+    std::fs::remove_dir_all(&dir).ok();
+}

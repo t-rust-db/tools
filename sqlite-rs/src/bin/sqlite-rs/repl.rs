@@ -3,14 +3,10 @@
 //! `repl <file>`: a minimal read-eval-print loop (#365) — the CLI
 //! surface transaction control (#356/#360) actually needs. `exec`
 //! (#358) already runs a `;`-separated multi-statement *script* in one
-//! shot; this is the same session machinery (one shared
-//! `Rc<RefCell<Pager>>` + autocommit flag, `split_statements`,
-//! `execute_transaction_step`) driven interactively from stdin instead,
+//! shot; this drives the same [`RowEngine`] interactively from stdin,
 //! so `BEGIN`/a write/`SELECT`/`COMMIT`/`ROLLBACK` can be typed one at a
-//! time and see each other's effects — including an uncommitted write,
-//! which `exec`'s one-shot-per-process model has no way to demonstrate
-//! (`SELECT` here reads through the *same* shared `Pager`, not a fresh
-//! read-only one, precisely so that's true).
+//! time and see each other's effects, an uncommitted write included, and
+//! `PRAGMA foreign_keys` holds for the session.
 //!
 //! Deliberately minimal, per the issue's explicit scope-down: no
 //! `-csv`/`-explain`/`EXPLAIN QUERY PLAN` (those stay `query`-only). A
@@ -36,7 +32,7 @@
 //! and stdout/stderr routing live there; this file is the
 //! [`db_cli::ReplHandler`] that plugs sqlite-rs in — statement
 //! completion via the real tokenizer (`ends_with_semicolon` /
-//! `split_statements`), execution against the shared `Pager`, rendering
+//! `split_statements`), execution on the session's `RowEngine`, rendering
 //! via `mode.rs::print_rows` (the byte-oriented `list`/`csv`/`column`/
 //! `line` renderers) or db-cli's own `table`/`json`, and the engine
 //! dot-commands (#478, #495: `.tables`, `.version`, `.schema`, `.dump`,
@@ -48,20 +44,14 @@ use std::process::ExitCode;
 use std::rc::Rc;
 
 use db_cli::{run_repl_with_editor, OutputMode, Readline, Repl, ReplHandler, ReplOptions};
+use db_core::engine::row::RowEngine;
+use db_core::engine::{Cell, Engine};
 use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{
-    compile_statement, leading_keywords, output_column_names, resolve_from_table_schema,
-};
-use sqlite_rs::dump;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::parser::{ends_with_semicolon, parse_select, split_statements, ParseOutcome};
+use sqlite_rs::parser::{ends_with_semicolon, split_statements};
 use sqlite_rs::record::Value;
-use sqlite_rs::schema::{read_schema, read_views, TableSchema};
-use sqlite_rs::vdbe::{execute_transaction_step, execute_with_db};
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use sqlite_rs::schema::{read_schema, read_views, TableSchema, ViewSchema};
 
-use crate::common::create_if_missing;
+use crate::common::{create_if_missing, fatal};
 use crate::completion::SchemaCompleter;
 use crate::dot_commands::{
     print_databases, print_dump, print_indices, print_schema, print_version, HELP_ENTRIES,
@@ -69,7 +59,7 @@ use crate::dot_commands::{
 use crate::highlight::SqlHighlighter;
 use crate::mode::print_rows;
 use crate::pragma_query::{execute_pragma_query, parse_pragma_query};
-use crate::query::{compile_select_program, write_list_row, SelectOutcome};
+use crate::query::write_list_row;
 use crate::tables::{list_table_and_view_names, print_table_names};
 
 /// One statement's printable result.
@@ -86,14 +76,11 @@ pub enum ReplOutput {
     Text(Vec<Vec<String>>),
 }
 
-/// sqlite-rs's [`ReplHandler`]: the session state that used to be
-/// `ReplState` (the shared `Pager`, the autocommit flag) plus the schema
-/// snapshot the tab completer reads.
+/// sqlite-rs's [`ReplHandler`]: one [`RowEngine`] for the session, plus
+/// the schema snapshot the tab completer reads.
 struct SqliteHandler {
-    pager: Rc<RefCell<Pager>>,
-    header: DatabaseHeader,
+    engine: RowEngine,
     db_path: PathBuf,
-    autocommit: bool,
     completion_schemas: Rc<RefCell<Vec<TableSchema>>>,
 }
 
@@ -101,105 +88,73 @@ impl SqliteHandler {
     /// Best-effort: a schema read error just means "no completion
     /// candidates from the schema", never a fatal error for the REPL.
     fn refresh_completion_schemas(&self) {
-        let borrowed = self.pager.borrow();
-        let mut cursor = TableCursor::new(&*borrowed, &self.header, 1);
+        let source = self.engine.page_source();
+        let header = self.engine.header();
+        let mut cursor = TableCursor::new(&source, header, 1);
         *self.completion_schemas.borrow_mut() =
-            read_schema(&mut cursor, self.header.text_encoding).unwrap_or_default();
+            read_schema(&mut cursor, header.text_encoding).unwrap_or_default();
     }
 
-    fn schemas_and_views(
-        &self,
-    ) -> Result<(Vec<TableSchema>, Vec<sqlite_rs::schema::ViewSchema>), String> {
-        let borrowed = self.pager.borrow();
-        let mut schema_cursor = TableCursor::new(&*borrowed, &self.header, 1);
-        let schemas = read_schema(&mut schema_cursor, self.header.text_encoding)
-            .map_err(|e| e.to_string())?;
-        let mut view_cursor = TableCursor::new(&*borrowed, &self.header, 1);
+    fn schemas_and_views(&self) -> Result<(Vec<TableSchema>, Vec<ViewSchema>), String> {
+        let source = self.engine.page_source();
+        let header = self.engine.header();
+        let mut schema_cursor = TableCursor::new(&source, header, 1);
+        let schemas =
+            read_schema(&mut schema_cursor, header.text_encoding).map_err(|e| e.to_string())?;
+        let mut view_cursor = TableCursor::new(&source, header, 1);
         let views =
-            read_views(&mut view_cursor, self.header.text_encoding).map_err(|e| e.to_string())?;
+            read_views(&mut view_cursor, header.text_encoding).map_err(|e| e.to_string())?;
         Ok((schemas, views))
     }
 
-    /// Runs one already-complete statement against the session's shared
-    /// `pager`. Errors come back as the message only — db-cli prefixes
-    /// them with `Error: ` (see [`ReplHandler::error_line`]) and sends them
-    /// to stderr — and never end the session, matching `sqlite3`.
+    /// Runs one already-complete statement on the session's engine, which
+    /// carries the open transaction and `PRAGMA foreign_keys` from one
+    /// statement to the next. Errors come back as the message only —
+    /// db-cli prefixes them with `Error: ` (see
+    /// [`ReplHandler::error_line`]) and sends them to stderr — and never
+    /// end the session, matching `sqlite3`.
     fn run_one_statement(&mut self, stmt: &str) -> Result<ReplOutput, String> {
-        // #489: checked before anything else, same as `query.rs`'s
-        // `run_query` — a `PRAGMA` outside these 9 recognized names (e.g.
-        // `journal_mode`) falls through unrecognized and hits the ordinary
-        // `compile_statement` write-pragma path below, unchanged.
+        // #489: the CLI-layer pragmas (ADR-0029) are answered here; any
+        // other `PRAGMA` is the engine's.
         if let Some(pragma) = parse_pragma_query(stmt) {
             let (schemas, views) = self.schemas_and_views()?;
-            let rows = execute_pragma_query(&pragma, &schemas, &views, &self.header, &self.db_path)
-                .map_err(|e| e.to_string())?;
+            let rows = execute_pragma_query(
+                &pragma,
+                &schemas,
+                &views,
+                self.engine.header(),
+                &self.db_path,
+            )
+            .map_err(|e| e.to_string())?;
             return Ok(ReplOutput::Text(rows));
         }
 
-        let (schemas, views) = self.schemas_and_views()?;
-        let stats_by_table = {
-            let borrowed = self.pager.borrow();
-            sqlite_rs::planner::load_stats(&*borrowed, &self.header, &schemas)
-        };
-
-        let keywords = leading_keywords(stmt);
-        let is_select = keywords.first().is_some_and(|kw| kw.as_str() == "SELECT");
-
-        if is_select {
-            let select = match parse_select(stmt) {
-                ParseOutcome::Accepted(select) => *select,
-                ParseOutcome::Unsupported { message, span } => {
-                    return Err(format!(
-                        "not yet supported (line {}, column {}): {message}",
-                        span.line, span.column
-                    ));
-                }
-                ParseOutcome::Invalid { message, span } => {
-                    return Err(format!(
-                        "syntax error (line {}, column {}): {message}",
-                        span.line, span.column
-                    ));
-                }
-            };
-            let program =
-                match compile_select_program(&select, false, &schemas, &views, &stats_by_table) {
-                    Ok(SelectOutcome::Program(p)) => p,
-                    // `eqp_mode` is always `false` above, so `Eqp` never comes back.
-                    Ok(SelectOutcome::Eqp(_)) => return Err("unexpected EQP output".to_string()),
-                    Err(e) => return Err(e.to_string()),
-                };
-            // Reads through the same shared `Pager` the write path uses
-            // (`Rc<RefCell<Pager>>` implements `PageSource`, ADR-0017) —
-            // an uncommitted write earlier in this same transaction must
-            // be visible here, not just what's on disk.
-            let source: Rc<dyn PageSource> = Rc::clone(&self.pager) as Rc<dyn PageSource>;
-            let columns = derive_headers(&select, &schemas);
-            let rows = execute_with_db(&program, source, self.header).map_err(|e| e.to_string())?;
-            return Ok(ReplOutput::Rows { columns, rows });
+        let result = self.engine.run_query(stmt).map_err(|e| e.message)?;
+        if result.rows.is_empty() {
+            return Ok(ReplOutput::Nothing);
         }
+        Ok(ReplOutput::Rows {
+            columns: result.columns,
+            rows: result
+                .rows
+                .into_iter()
+                .map(|row| row.into_iter().map(value).collect())
+                .collect(),
+        })
+    }
+}
 
-        let program = compile_statement(stmt, &schemas, &views).map_err(|e| e.to_string())?;
-        let (rows, autocommit) = execute_transaction_step(
-            &program,
-            Rc::clone(&self.pager),
-            self.header,
-            self.autocommit,
-        )
-        .map_err(|e| e.to_string())?;
-        self.autocommit = autocommit;
-        // #645: a non-`SELECT` statement can still emit result rows (e.g.
-        // `PRAGMA synchronous`'s bare query form, or `PRAGMA
-        // integrity_check`) — render them like a `SELECT`'s. No column
-        // names to derive here (no `Select` AST), so `.headers on` renders
-        // a blank header line for these.
-        if rows.is_empty() {
-            Ok(ReplOutput::Nothing)
-        } else {
-            Ok(ReplOutput::Rows {
-                columns: Vec::new(),
-                rows,
-            })
-        }
+/// The renderers' value for one of the engine's result cells.
+fn value(cell: Cell) -> Value {
+    match cell {
+        Cell::Null => Value::Null,
+        Cell::Int(n) => Value::Integer(n),
+        Cell::Real(f) => Value::Real(f),
+        Cell::Bool(b) => Value::Integer(b.into()),
+        Cell::Text(s) => Value::Text(s.into()),
+        Cell::Blob(b) => Value::Blob(b.into()),
+        // Only the batch engine makes these.
+        decimal @ Cell::Decimal { .. } => Value::Text(decimal.to_string().into()),
     }
 }
 
@@ -268,20 +223,16 @@ impl ReplHandler for SqliteHandler {
         // `sqlite3`-style prefix matching (`.t` .. `.tables`); the engine
         // commands print to stdout themselves, so "handled, nothing more".
         if "tables".starts_with(name) {
-            match list_table_and_view_names(
-                Rc::clone(&self.pager) as Rc<dyn PageSource>,
-                &self.header,
-                arg,
-            ) {
+            match list_table_and_view_names(self.engine.page_source(), self.engine.header(), arg) {
                 Ok(names) => print_table_names(&names),
                 Err(e) => eprintln!("Error: {e}"),
             }
         } else if "version".starts_with(name) {
             print_version();
         } else if "schema".starts_with(name) {
-            print_schema(&self.pager, &self.header, arg);
+            print_schema(&self.engine.page_source(), self.engine.header(), arg);
         } else if "indices".starts_with(name) {
-            print_indices(&self.pager, &self.header, arg);
+            print_indices(&self.engine.page_source(), self.engine.header(), arg);
         } else if "databases".starts_with(name) {
             print_databases(&self.db_path);
         } else if "dump".starts_with(name) {
@@ -328,19 +279,14 @@ pub fn run_repl(path: &Path) -> ExitCode {
         eprintln!("error: {}: {e}", path.display());
         return ExitCode::FAILURE;
     }
-    let (header, pager) = match dump::open(&UnixVfs, path) {
-        Ok(v) => v,
-        Err(e) => {
-            eprintln!("error: {}: {e}", path.display());
-            return ExitCode::FAILURE;
-        }
+    let engine = match <RowEngine as Engine>::open(path) {
+        Ok(engine) => engine,
+        Err(e) => return fatal(path, &e),
     };
     let completion_schemas = Rc::new(RefCell::new(Vec::new()));
     let handler = SqliteHandler {
-        pager: Rc::new(RefCell::new(pager)),
-        header,
+        engine,
         db_path: path.to_path_buf(),
-        autocommit: true,
         completion_schemas: Rc::clone(&completion_schemas),
     };
     handler.refresh_completion_schemas();
@@ -366,32 +312,4 @@ pub fn run_repl(path: &Path) -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// `.headers on`'s column labels for `select`'s result set: for a
-/// single-table, non-compound `SELECT` this is
-/// [`output_column_names`]'s "alias, else bare column name, else
-/// `columnN`" rule against the resolved `FROM` table; anything the
-/// codegen pipeline resolves less directly (no `FROM`, a join, or a
-/// compound) falls back to positional `column1..columnN` labels — a
-/// scope-cut noted in the issue's write-up rather than plumbing this
-/// REPL's header derivation through the full join/compound resolver.
-fn derive_headers(
-    select: &sqlite_rs::parser::ast::Select,
-    schemas: &[sqlite_rs::schema::TableSchema],
-) -> Vec<String> {
-    let single_table = select.compound.is_empty()
-        && select
-            .from
-            .as_ref()
-            .is_some_and(|from| from.joins.is_empty());
-    if single_table {
-        if let Some(from) = &select.from {
-            if let Ok(schema) = resolve_from_table_schema(&from.first, schemas) {
-                return output_column_names(select, &schema);
-            }
-        }
-    }
-    let count = select.columns.len().max(1);
-    (1..=count).map(|i| format!("column{i}")).collect()
 }

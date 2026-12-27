@@ -16,10 +16,9 @@ use sqlite_rs::btree::TableCursor;
 use sqlite_rs::dump::dump_database;
 use sqlite_rs::format::{format_blob, format_real};
 use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
 use sqlite_rs::record::Value;
 use sqlite_rs::schema::{read_schema, read_views};
-use sqlite_rs::vfs::UnixVfs;
+use sqlite_rs::vfs::{PageSource, UnixVfs};
 
 use crate::tables::print_table_names;
 
@@ -95,22 +94,20 @@ fn schema_error(e: impl std::fmt::Display) {
 /// unrelated tables' schemas is not guaranteed to match rowid/name
 /// order.
 pub(crate) fn print_schema(
-    pager: &Rc<std::cell::RefCell<Pager>>,
+    source: &Rc<dyn PageSource>,
     header: &DatabaseHeader,
     table: Option<&str>,
 ) {
-    let borrowed = pager.borrow();
-    let mut schema_cursor = TableCursor::new(&*borrowed, header, 1);
+    let mut schema_cursor = TableCursor::new(source, header, 1);
     let schemas = match read_schema(&mut schema_cursor, header.text_encoding) {
         Ok(s) => s,
         Err(e) => return schema_error(e),
     };
-    let mut view_cursor = TableCursor::new(&*borrowed, header, 1);
+    let mut view_cursor = TableCursor::new(source, header, 1);
     let views = match read_views(&mut view_cursor, header.text_encoding) {
         Ok(v) => v,
         Err(e) => return schema_error(e),
     };
-    drop(borrowed);
 
     for schema in &schemas {
         if let Some(t) = table {
@@ -126,7 +123,7 @@ pub(crate) fn print_schema(
         // column list) — re-walk `sqlite_master` directly for this
         // table's index `sql` text, grouping each table with its own
         // indexes.
-        print_index_sql(pager, header, &schema.name);
+        print_index_sql(source, header, &schema.name);
     }
 
     if table.is_none() {
@@ -143,9 +140,8 @@ pub(crate) fn print_schema(
 /// Walks `sqlite_master` directly for `type = 'index'` rows with
 /// non-NULL `sql` text (auto-indexes have none) belonging to `table`,
 /// printed for `.schema`'s table+indexes grouping.
-fn print_index_sql(pager: &Rc<std::cell::RefCell<Pager>>, header: &DatabaseHeader, table: &str) {
-    let borrowed = pager.borrow();
-    let mut cursor = TableCursor::new(&*borrowed, header, 1);
+fn print_index_sql(source: &Rc<dyn PageSource>, header: &DatabaseHeader, table: &str) {
+    let mut cursor = TableCursor::new(source, header, 1);
     let Ok(mut row) = cursor.first_row() else {
         return;
     };
@@ -175,17 +171,15 @@ fn text(v: Option<&Value>) -> String {
 /// like `.tables` — every index in the database, or just those on
 /// `table` when given.
 pub(crate) fn print_indices(
-    pager: &Rc<std::cell::RefCell<Pager>>,
+    source: &Rc<dyn PageSource>,
     header: &DatabaseHeader,
     table: Option<&str>,
 ) {
-    let borrowed = pager.borrow();
-    let mut schema_cursor = TableCursor::new(&*borrowed, header, 1);
+    let mut schema_cursor = TableCursor::new(source, header, 1);
     let schemas = match read_schema(&mut schema_cursor, header.text_encoding) {
         Ok(s) => s,
         Err(e) => return schema_error(e),
     };
-    drop(borrowed);
 
     let mut names: Vec<String> = schemas
         .iter()

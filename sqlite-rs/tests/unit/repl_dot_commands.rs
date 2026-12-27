@@ -372,7 +372,7 @@ fn crlf_line_endings_are_trimmed_like_bare_newlines() {
 }
 
 #[test]
-fn select_with_join_falls_back_to_positional_headers() {
+fn select_with_join_prints_column_names() {
     let db = scratch_db("join-headers");
     seed(&db, "CREATE TABLE t(a)");
     seed(&db, "CREATE TABLE u(b)");
@@ -383,5 +383,5 @@ fn select_with_join_falls_back_to_positional_headers() {
         &db,
         ".headers on\nSELECT t.a, u.b FROM t JOIN u ON 1;\n.quit\n",
     );
-    assert!(out.contains("column1|column2"), "{out}");
+    assert!(out.contains("a|b"), "{out}");
 }
