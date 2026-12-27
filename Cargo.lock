@@ -400,6 +400,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cypher"
+version = "0.0.0"
+source = "git+https://github.com/t-rust-db/db-extensions?rev=dc144ad88884fa6e30f5e71ebe961e4119b04533#dc144ad88884fa6e30f5e71ebe961e4119b04533"
+dependencies = [
+ "db-core",
+]
+
+[[package]]
+name = "cypher-rs"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cypher",
+ "db-cli",
+ "db-core",
+]
+
+[[package]]
 name = "darling"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
