@@ -442,8 +442,8 @@ dependencies = [
 
 [[package]]
 name = "db-core"
-version = "0.245.1"
-source = "git+https://github.com/t-rust-db/db-core?tag=v0.245.1#a0f4680b034259672b148bfaf024862adf08f849"
+version = "0.246.1"
+source = "git+https://github.com/t-rust-db/db-core?tag=v0.246.1#7438ad8fbeecb55a00ae5ad0dc6335b16eef8d21"
 dependencies = [
  "memmap2",
 ]
