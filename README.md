@@ -8,6 +8,7 @@ in one Cargo workspace: one `Cargo.lock`, one db-core pin, one CI.
 | [column-rs](column-rs/) | SQL over Parquet files (CLI) |
 | [column-ingest](column-ingest/) | Pipe or follow events into a table directory (CLI) |
 | [sqlite-rs](sqlite-rs/) | Binary-compatible SQLite replica (library + CLI) |
+| [cypher-rs](cypher-rs/) | Cypher queries over a graph in a SQLite file (CLI, spike) |
 | [loglume](loglume/) | Log viewer with SQL filtering (TUI) |
 | [trigrep](trigrep/) | Trigram-indexed grep (`tg`) |
 | [db-studio](db-studio/) | TUI database studio over .sqlite/.parquet/.log files |

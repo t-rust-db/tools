@@ -1,0 +1,29 @@
+[package]
+name = "cypher-rs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "Apache-2.0"
+repository = "https://github.com/t-rust-db/tools"
+description = "Cypher queries over a graph held in a SQLite file (spike)"
+authors = ["Ilja Heitlager <iheitlager@schubergphilis.com>"]
+publish = false
+
+[[bin]]
+name = "cypher-rs"
+path = "src/main.rs"
+
+[dependencies]
+cypher = { workspace = true }
+db-cli = { workspace = true }
+db-core = { workspace = true, features = ["engine-row"] }
+clap = { version = "4", features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"

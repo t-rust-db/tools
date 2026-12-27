@@ -1,5 +1,5 @@
 [workspace]
-members = ["db-cli", "column-rs", "column-ingest", "sqlite-rs", "loglume", "trigrep", "db-studio"]
+members = ["db-cli", "column-rs", "column-ingest", "sqlite-rs", "loglume", "trigrep", "db-studio", "cypher-rs"]
 # Standalone packages under sqlite-rs (cargo-fuzz crate, throwaway spikes).
 exclude = ["sqlite-rs/tests/fuzz", "sqlite-rs/tests/spike"]
 resolver = "2"
@@ -8,6 +8,9 @@ resolver = "2"
 [workspace.dependencies]
 db-core = { version = "0.246.1", git = "https://github.com/t-rust-db/db-core", tag = "v0.246.1", default-features = false }
 db-cli = { path = "db-cli", version = "0.5.0" }
+# A spike in db-extensions with no releases yet, so pinned by commit. Its
+# db-core tag must be the one above.
+cypher = { git = "https://github.com/t-rust-db/db-extensions", rev = "dc144ad88884fa6e30f5e71ebe961e4119b04533" }
 
 # Cargo only honours profiles at the workspace root (moved here from trigrep).
 [profile.release]
