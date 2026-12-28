@@ -191,3 +191,24 @@ fn repl_prints_timestamps_as_iso_8601() {
         "{stdout}"
     );
 }
+
+/// The binary registers the `uuid` functions (db-extensions#11).
+#[test]
+fn sql_has_the_uuid_functions() {
+    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tagged.parquet");
+    let out = Command::new(env!("CARGO_BIN_EXE_column-rs"))
+        .args([
+            "-c",
+            "SELECT uuid7_time(uuid7()) > 0 AS ok FROM tagged LIMIT 1",
+        ])
+        .arg(fixture)
+        .output()
+        .expect("spawn column-rs");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(stdout.lines().count(), 2, "{stdout}");
+}

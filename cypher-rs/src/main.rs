@@ -162,6 +162,10 @@ fn run_one(repl: &mut Repl<Graph>, database: &Path, text: &str) -> bool {
 }
 
 fn main() -> ExitCode {
+    if let Err(e) = uuid::register() {
+        eprintln!("error: {e}");
+        return ExitCode::FAILURE;
+    }
     let args = Args::parse();
     let mut repl = Repl::new(Graph {
         path: args.database.clone(),

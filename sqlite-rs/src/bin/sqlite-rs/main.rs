@@ -41,6 +41,10 @@ use common::{usage, usage_error};
 const USAGE: &str = "[--version] [--help] <dump|export|query|grep|tables|exec|repl> <file>";
 
 fn main() -> ExitCode {
+    if let Err(e) = uuid::register() {
+        eprintln!("error: {e}");
+        return ExitCode::FAILURE;
+    }
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("--version" | "-V") => {
