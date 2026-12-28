@@ -402,7 +402,7 @@ dependencies = [
 [[package]]
 name = "cypher"
 version = "0.0.0"
-source = "git+https://github.com/t-rust-db/db-extensions?rev=dc144ad88884fa6e30f5e71ebe961e4119b04533#dc144ad88884fa6e30f5e71ebe961e4119b04533"
+source = "git+https://github.com/t-rust-db/db-extensions?rev=62136ac23e175b1b302ac291ec62618fa3f867c4#62136ac23e175b1b302ac291ec62618fa3f867c4"
 dependencies = [
  "db-core",
 ]
@@ -460,8 +460,8 @@ dependencies = [
 
 [[package]]
 name = "db-core"
-version = "0.246.1"
-source = "git+https://github.com/t-rust-db/db-core?tag=v0.246.1#7438ad8fbeecb55a00ae5ad0dc6335b16eef8d21"
+version = "0.246.2"
+source = "git+https://github.com/t-rust-db/db-core?tag=v0.246.2#1c407fd79f64f684b39d7297db673853d88931e8"
 dependencies = [
  "memmap2",
 ]
