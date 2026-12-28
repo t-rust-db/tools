@@ -5,14 +5,13 @@ exclude = ["sqlite-rs/tests/fuzz", "sqlite-rs/tests/spike"]
 resolver = "2"
 
 # One db-core pin for every tool (#1), normally the tagged release on GitHub.
-# Until a release carries db-core#1093 it is that revision.
 [workspace.dependencies]
-db-core = { version = "0.246.3", git = "https://github.com/t-rust-db/db-core", rev = "e2a554a159f652221d0e7209a8e0270b733a4739", default-features = false }
+db-core = { version = "0.247.0", git = "https://github.com/t-rust-db/db-core", tag = "v0.247.0", default-features = false }
 db-cli = { path = "db-cli", version = "0.5.0" }
 # db-extensions has no releases yet, so pinned by commit. Its db-core pin
 # must be the one above, or the function registry is compiled twice.
-cypher = { git = "https://github.com/t-rust-db/db-extensions", rev = "4990d5c2adedc387a0d4e34c8668926092c690dd" }
-uuid = { version = "0.0.0", git = "https://github.com/t-rust-db/db-extensions", rev = "4990d5c2adedc387a0d4e34c8668926092c690dd" }
+cypher = { git = "https://github.com/t-rust-db/db-extensions", rev = "c44742739a129568785af6b56a646e4326d29df4" }
+uuid = { version = "0.0.0", git = "https://github.com/t-rust-db/db-extensions", rev = "c44742739a129568785af6b56a646e4326d29df4" }
 
 # Cargo only honours profiles at the workspace root (moved here from trigrep).
 [profile.release]
