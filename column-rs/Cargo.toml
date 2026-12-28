@@ -12,6 +12,7 @@ name = "column-rs"
 path = "src/bin/column-rs/main.rs"
 
 [dependencies]
+uuid = { workspace = true }
 db-core = { workspace = true, features = ["parser-column", "vm-batch", "codegen-batch", "emit-batch", "storage-column", "engine-column", "engine-row", "engine-stream", "ingest-read", "storage-s3"] }
 db-cli = { workspace = true }
 itoa = "1"

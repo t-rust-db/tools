@@ -41,7 +41,9 @@ unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # First-party t-rust-db crates only (ADR-0040); one entry per adopted crate.
 # db-storage is db-core's `storage` module (db-core ADR 0016) and db-cli is
-# a workspace path dependency (ADR-0045), so db-core is the only git source.
+# a workspace path dependency (ADR-0045). db-extensions holds the `uuid`
+# functions, so it is the second git source.
 allow-git = [
     "https://github.com/t-rust-db/db-core",
+    "https://github.com/t-rust-db/db-extensions",
 ]

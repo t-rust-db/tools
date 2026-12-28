@@ -2,6 +2,12 @@
 
 All notable changes to column-rs. Format follows [Keep a Changelog](https://keepachangelog.com/), versioning follows [SemVer](https://semver.org/). Pre-1.0: minor bumps may break the public API.
 
+## [Unreleased]
+
+### Added
+
+- `uuid()`, `uuid_str()`, `uuid_blob()`, `uuid7()` and `uuid7_time()` in the CLI (db-extensions#11).
+
 ## [0.47.2] - 2026-11-14
 
 ### Fixed

@@ -311,6 +311,7 @@ dependencies = [
  "rustls",
  "ryu",
  "serde_json",
+ "uuid 0.0.0",
  "webpki-roots",
 ]
 
@@ -402,7 +403,7 @@ dependencies = [
 [[package]]
 name = "cypher"
 version = "0.0.0"
-source = "git+https://github.com/t-rust-db/db-extensions?rev=62136ac23e175b1b302ac291ec62618fa3f867c4#62136ac23e175b1b302ac291ec62618fa3f867c4"
+source = "git+https://github.com/t-rust-db/db-extensions?rev=4990d5c2adedc387a0d4e34c8668926092c690dd#4990d5c2adedc387a0d4e34c8668926092c690dd"
 dependencies = [
  "db-core",
 ]
@@ -415,6 +416,7 @@ dependencies = [
  "cypher",
  "db-cli",
  "db-core",
+ "uuid 0.0.0",
 ]
 
 [[package]]
@@ -460,8 +462,8 @@ dependencies = [
 
 [[package]]
 name = "db-core"
-version = "0.246.2"
-source = "git+https://github.com/t-rust-db/db-core?tag=v0.246.2#1c407fd79f64f684b39d7297db673853d88931e8"
+version = "0.246.3"
+source = "git+https://github.com/t-rust-db/db-core?rev=e2a554a159f652221d0e7209a8e0270b733a4739#e2a554a159f652221d0e7209a8e0270b733a4739"
 dependencies = [
  "memmap2",
 ]
@@ -1875,6 +1877,7 @@ dependencies = [
  "md-5",
  "proptest",
  "regex",
+ "uuid 0.0.0",
 ]
 
 [[package]]
@@ -2241,6 +2244,14 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 
 [[package]]
 name = "uuid"
+version = "0.0.0"
+source = "git+https://github.com/t-rust-db/db-extensions?rev=4990d5c2adedc387a0d4e34c8668926092c690dd#4990d5c2adedc387a0d4e34c8668926092c690dd"
+dependencies = [
+ "db-core",
+]
+
+[[package]]
+name = "uuid"
 version = "1.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "97277d36b9c3ace13e58fa6e753f8b0bbbf302a18dd193240d70f9e29681059a"
@@ -2374,7 +2385,7 @@ dependencies = [
  "mac_address",
  "sha2",
  "thiserror 1.0.69",
- "uuid",
+ "uuid 1.27.0",
 ]
 
 [[package]]

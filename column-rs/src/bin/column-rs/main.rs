@@ -35,6 +35,10 @@ fn open_engine(paths: &[PathBuf]) -> Result<QueryEngine, ExitCode> {
 }
 
 fn main() -> ExitCode {
+    if let Err(e) = uuid::register() {
+        eprintln!("error: {e}");
+        return ExitCode::FAILURE;
+    }
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("--version" | "-V") => {
