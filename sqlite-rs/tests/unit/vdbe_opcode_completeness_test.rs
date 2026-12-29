@@ -23,6 +23,10 @@ use sqlite_rs::vdbe::Opcode;
 /// different machine. Parity means this list reaches empty.
 const KNOWN_UNIMPLEMENTED: &[&str] = &["If", "Move"];
 
+/// Opcodes db-core has that the harvest corpus never emits: window functions
+/// (db-core v0.249.0) are not in it.
+const BEYOND_HARVEST: &[&str] = &["Window"];
+
 #[test]
 fn opcode_inventory_matches_harvested_set() {
     let json = include_str!("../../tools/opcodes-v2.json");
@@ -42,7 +46,11 @@ fn opcode_inventory_matches_harvested_set() {
         .collect();
 
     let enum_names: BTreeSet<String> = Opcode::ALL.iter().map(|o| format!("{o:?}")).collect();
-    let enum_names: BTreeSet<&str> = enum_names.iter().map(String::as_str).collect();
+    let enum_names: BTreeSet<&str> = enum_names
+        .iter()
+        .map(String::as_str)
+        .filter(|name| !BEYOND_HARVEST.contains(name))
+        .collect();
 
     let gap: BTreeSet<&str> = KNOWN_UNIMPLEMENTED.iter().copied().collect();
 

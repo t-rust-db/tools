@@ -150,15 +150,16 @@ fn invalid(src: &str) -> String {
     }
 }
 
-/// Once control returns to `parse_select`'s own top-level `expect_end`
-/// (rather than a nested compound-SELECT's), a mixed `UNION` then
-/// `INTERSECT` leaves the `INTERSECT` as an unconsumed trailing token —
-/// `expect_end` classifies that as unimplemented-but-recognized, not a
-/// plain syntax error, matching `test_reject_update_trailing_compound_unsupported`'s
-/// shape for UPDATE.
+/// Mixed compound operators and `INTERSECT`/`EXCEPT` are accepted since
+/// db-core v0.249.
 #[test]
-fn test_reject_select_trailing_compound_unsupported() {
-    unsupported("SELECT 1 UNION SELECT 2 INTERSECT SELECT 3");
+fn test_accept_compound_operators() {
+    accept("SELECT 1 UNION SELECT 2 INTERSECT SELECT 3");
+    accept("SELECT a INTERSECT SELECT b");
+    accept("SELECT a FROM t INTERSECT SELECT b FROM u");
+    accept("SELECT a FROM t EXCEPT SELECT b FROM u");
+    accept("SELECT id FROM t WHERE id IN (SELECT a FROM u INTERSECT SELECT b FROM v)");
+    accept("SELECT id FROM t WHERE (a, b) IN (SELECT x, y FROM u INTERSECT SELECT 1, 2)");
 }
 
 /// Trailing garbage after an otherwise-complete SELECT is rejected at
@@ -167,13 +168,6 @@ fn test_reject_select_trailing_compound_unsupported() {
 #[test]
 fn test_reject_select_trailing_garbage_invalid() {
     invalid("SELECT 1)");
-}
-
-fn unsupported_explain(src: &str) -> String {
-    match parse_explain(src) {
-        ParseOutcome::Unsupported { message, .. } => message,
-        other => panic!("expected unsupported for {src:?}, got {other:?}"),
-    }
 }
 
 fn invalid_explain(src: &str) -> String {
@@ -205,14 +199,6 @@ fn test_invalid_explain_query_plan_missing_select() {
 #[test]
 fn test_invalid_explain_trailing_garbage() {
     invalid_explain("EXPLAIN QUERY PLAN SELECT 1)");
-}
-
-/// Same shared `expect_end` classification as
-/// `test_reject_select_trailing_compound_unsupported`, reached this
-/// time via `EXPLAIN QUERY PLAN`.
-#[test]
-fn test_unsupported_explain_trailing_compound() {
-    unsupported_explain("EXPLAIN QUERY PLAN SELECT 1 UNION SELECT 2 INTERSECT SELECT 3");
 }
 
 /// Requirement 2, "Accept valid SELECT" scenario.
@@ -659,34 +645,14 @@ fn test_unsupported_cross_join_with_on() {
     assert!(msg.contains("CROSS"), "message: {msg}");
 }
 
-/// #377: `INTERSECT`/`EXCEPT` remain unsupported — only `UNION`/`UNION
-/// ALL` are implemented for V6.1.
+/// Window functions, including frame clauses (db-core v0.249) and
+/// `FILTER (WHERE ...)`.
 #[test]
-fn test_unsupported_compound_select() {
-    let msg = unsupported("SELECT a INTERSECT SELECT b");
-    assert!(msg.contains("compound"), "message: {msg}");
-}
-
-/// Window functions: the inline `OVER (PARTITION BY … ORDER BY …)` form
-/// parses since the parser became db-core's `parser::row` (#17; the
-/// grammar is being back-ported to Lab271 as Lab271/sqlite-rs#701) — the
-/// planner still rejects it (V9, drop-order 4, see
-/// `tests/tiers/tier3.rs::t3_modern_sql_upsert_returning_windows`). Frame
-/// clauses and `FILTER` stay `Unsupported`, not `Invalid`, matching the
-/// not-yet-implemented-but-syntactically-known pattern as compound
-/// SELECT's `INTERSECT`/`EXCEPT` above.
-#[test]
-fn test_window_function_parses_but_frames_are_unsupported() {
+fn test_accept_window_functions() {
     let select = accept("SELECT row_number() OVER (ORDER BY x) FROM t");
     assert_eq!(select.columns.len(), 1);
-    let msg = unsupported(
-        "SELECT sum(x) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t",
-    );
-    assert!(msg.contains("window frame"), "message: {msg}");
-    // `FILTER (WHERE ...)` parses since db-core#67 (v0.65.0); it is carried
-    // on the call's `tail` and rejected by codegen, not by the parser.
-    let select = accept("SELECT sum(x) FILTER (WHERE x > 0) OVER (ORDER BY x) FROM t");
-    assert_eq!(select.columns.len(), 1);
+    accept("SELECT sum(x) OVER (ORDER BY x ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t");
+    accept("SELECT sum(x) FILTER (WHERE x > 0) OVER (ORDER BY x) FROM t");
 }
 
 #[test]
@@ -730,18 +696,6 @@ fn test_group_by_having() {
     let select = accept("SELECT a, count(*) FROM t GROUP BY a HAVING count(*) > 1");
     assert_eq!(select.group_by.len(), 1);
     assert!(select.having.is_some());
-}
-
-#[test]
-fn test_unsupported_intersect() {
-    let msg = unsupported("SELECT a FROM t INTERSECT SELECT b FROM u");
-    assert!(msg.contains("INTERSECT"), "message: {msg}");
-}
-
-#[test]
-fn test_unsupported_except() {
-    let msg = unsupported("SELECT a FROM t EXCEPT SELECT b FROM u");
-    assert!(msg.contains("EXCEPT"), "message: {msg}");
 }
 
 /// #240: `UNION ALL` parses into `Select::compound`.
@@ -1021,16 +975,6 @@ fn test_exists_requires_a_select() {
     unsupported("SELECT id FROM t WHERE EXISTS (1, 2)");
 }
 
-/// #377: `INTERSECT`/`EXCEPT` remain unsupported inside a subquery too
-/// — plain `UNION` (unlike `UNION ALL` since #240) is now accepted
-/// here the same way it is at the top level.
-#[test]
-fn test_compound_select_inside_subquery_is_unsupported_not_invalid() {
-    let msg =
-        unsupported("SELECT id FROM t WHERE id IN (SELECT a FROM u INTERSECT SELECT b FROM v)");
-    assert!(msg.contains("compound"), "message: {msg}");
-}
-
 /// #377: plain `UNION` inside an `IN (...)` subquery parses like
 /// `UNION ALL` already did (#240) — no special-casing by op.
 #[test]
@@ -1133,15 +1077,6 @@ fn test_single_paren_expr_still_parses_as_paren_not_tuple() {
 #[test]
 fn test_bare_tuple_without_in_is_invalid() {
     invalid("SELECT (a, b) FROM t");
-}
-
-/// #377: `INTERSECT`/`EXCEPT` remain unsupported inside a multi-column
-/// `IN (...)` subquery too.
-#[test]
-fn test_multi_column_in_rejects_compound_subquery() {
-    let msg =
-        unsupported("SELECT id FROM t WHERE (a, b) IN (SELECT x, y FROM u INTERSECT SELECT 1, 2)");
-    assert!(msg.contains("compound"), "message: {msg}");
 }
 
 // ---- #375: non-recursive WITH clause (CTEs) --------------------------

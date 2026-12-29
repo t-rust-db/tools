@@ -562,13 +562,10 @@ fn test_invalid_create_view_missing_as() {
     invalid_view("CREATE VIEW v SELECT 1");
 }
 
-/// `expect_end`'s trailing-token check classifies a leftover `UNION`
-/// keyword as unimplemented-but-recognized regardless of which
-/// statement precedes it (same shared arm `ddl_parser.rs`'s other
-/// `... UNION SELECT 1` tests exercise for CREATE INDEX/DROP TABLE).
+/// Mixed compound operators, accepted since db-core v0.249.
 #[test]
-fn test_unsupported_create_view_trailing_union() {
-    unsupported_view("CREATE VIEW v AS SELECT 1 UNION SELECT 2 INTERSECT SELECT 3");
+fn test_accept_create_view_mixed_compound() {
+    accept_view("CREATE VIEW v AS SELECT 1 UNION SELECT 2 INTERSECT SELECT 3");
 }
 
 #[test]

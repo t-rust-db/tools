@@ -181,9 +181,8 @@ fn test_insert_select_source_compound_now_parses() {
     assert_eq!(select.compound.len(), 1);
 }
 
-/// `INTERSECT`/`EXCEPT` remain unsupported everywhere, including as an
-/// `INSERT ... SELECT` source.
+/// Accepted since db-core v0.249.
 #[test]
-fn test_unsupported_insert_select_source_intersect() {
-    unsupported("INSERT INTO t SELECT a FROM other INTERSECT SELECT a FROM other");
+fn test_accept_insert_select_source_intersect() {
+    accept("INSERT INTO t SELECT a FROM other INTERSECT SELECT a FROM other");
 }
