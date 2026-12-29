@@ -273,12 +273,16 @@ fn union_column_count_mismatch_is_rejected() {
     );
 }
 
-/// `INTERSECT`/`EXCEPT` remain unsupported (deferred to V7).
+/// `INTERSECT` and `EXCEPT` keep, respectively drop, the rows of the right arm.
 #[test]
-fn intersect_is_rejected_as_unsupported() {
-    let db = union_fixture_db("intersect_unsupported");
-    let output = run_query(&db, "SELECT a FROM t1 INTERSECT SELECT a FROM t1");
-    assert!(!output.status.success());
+fn intersect_and_except_run() {
+    let db = union_fixture_db("intersect_except");
+    for op in ["INTERSECT", "EXCEPT"] {
+        let sql = format!("SELECT a FROM t1 {op} SELECT a FROM t1");
+        let output = run_query(&db, &sql);
+        assert!(output.status.success(), "{sql}");
+        assert_eq!(output.stdout.is_empty(), op == "EXCEPT", "{sql}");
+    }
 }
 
 // #382: additional corpus coverage beyond #377/#378's original scenario

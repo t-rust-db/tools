@@ -255,10 +255,10 @@ fn uncorrelated_in_subquery_where_clause_hoists_ephemeral_before_outer_rewind() 
 }
 
 /// #306 regression: a correlated `IN (SELECT ...)` — the subquery's own
-/// `WHERE` references the outer row (`other.a_id = t.id`) — must keep
-/// re-materializing per outer row: its `OpenEphemeral` stays *after* the
-/// outer `Rewind`, inside the loop. Proves the hoist's correlation check
-/// actually gates the optimization rather than firing unconditionally.
+/// `WHERE` references the outer row (`other.a_id = t.id`) — must be
+/// evaluated per outer row: its `OpenRead` stays *after* the outer
+/// `Rewind`, inside the loop. db-core scans the subquery directly, with no
+/// ephemeral index.
 #[test]
 fn correlated_in_subquery_where_clause_is_not_hoisted() {
     let db = subquery_fixture_db("no_hoist_in");
@@ -266,13 +266,18 @@ fn correlated_in_subquery_where_clause_is_not_hoisted() {
         &db,
         "SELECT id FROM t WHERE id IN (SELECT other.a_id FROM other WHERE other.a_id = t.id)",
     );
-    let eph_addr =
-        first_opcode_line(&program, "OpenEphemeral").expect("expected an OpenEphemeral opcode");
+    assert_eq!(first_opcode_line(&program, "OpenEphemeral"), None);
+    let inner_open = program
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| l.split('|').nth(1) == Some("OpenRead"))
+        .last()
+        .map(|(i, _)| i)
+        .expect("expected the subquery's own OpenRead");
     let rewind_addr = outer_rewind_line(&program);
     assert!(
-        eph_addr > rewind_addr,
-        "correlated subquery's OpenEphemeral (addr {eph_addr}) must stay inside the outer \
-         scan's loop, after Rewind (addr {rewind_addr}); program:\n{program}"
+        inner_open > rewind_addr,
+        "correlated subquery must run inside the outer scan's loop; program:\n{program}"
     );
 }
 
