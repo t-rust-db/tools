@@ -9,7 +9,7 @@ MEMBERS := db-cli column-rs column-ingest sqlite-rs loglume trigrep db-studio cy
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*?## "} /^##@ / { printf "\n%s\n", substr($$0, 5) } /^[a-zA-Z0-9_-]+:.*?## / { printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@echo
-	@echo "  Per tool: make -C <tool> help   ($(MEMBERS))"
+	@echo "  Per tool: make -C <tool> help"
 
 version: ## Show the version of every tool and the db-core it builds on
 	@core=$$(sed -n 's/^db-core *=.*version *= *"\([^"]*\)".*/\1/p' Cargo.toml); \
