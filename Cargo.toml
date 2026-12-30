@@ -10,8 +10,8 @@ db-core = { version = "0.249.2", git = "https://github.com/t-rust-db/db-core", t
 db-cli = { path = "db-cli", version = "0.5.0" }
 # db-extensions has no releases yet, so pinned by commit. Its db-core pin
 # must be the one above, or the function registry is compiled twice.
-cypher = { git = "https://github.com/t-rust-db/db-extensions", rev = "563b3c982d0228b6420ca42c4332f0c127c0cb6f" }
-uuid = { version = "0.0.0", git = "https://github.com/t-rust-db/db-extensions", rev = "563b3c982d0228b6420ca42c4332f0c127c0cb6f" }
+cypher = { git = "https://github.com/t-rust-db/db-extensions", rev = "9047c23fcac73dea0dec6be12ad2c64ee689d668" }
+uuid = { version = "0.0.0", git = "https://github.com/t-rust-db/db-extensions", rev = "9047c23fcac73dea0dec6be12ad2c64ee689d668" }
 
 # Cargo only honours profiles at the workspace root (moved here from trigrep).
 [profile.release]
