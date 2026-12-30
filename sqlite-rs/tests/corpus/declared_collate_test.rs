@@ -221,10 +221,15 @@ fn declared_collation_matches_every_case_varying_duplicate() {
     }
 }
 
-/// An equality over a `COLLATE NOCASE` index returns sqlite3's rows. db-core
-/// scans for it: no seek uses a non-`BINARY` index (t-rust-db/db-core#1114).
+/// Directly exercises `SeekIndexEq`'s probe comparison and the
+/// #450/#492 duplicate-key recheck under a declared collation: an
+/// `INTEGER`-keyed leading index column (satisfying the covering-index
+/// fast path's integer-operand requirement) declared `COLLATE NOCASE`
+/// still behaves identically to `BINARY` for integers, but proves the
+/// P4 payload threading compiles and runs correctly end-to-end rather
+/// than silently falling back to a full scan.
 #[test]
-fn equality_over_a_nocase_index_scans_the_table() {
+fn covering_index_seek_and_recheck_compile_with_declared_collation_p4() {
     let Some(oracle) = pinned_oracle() else {
         skip_no_oracle("declared_collate");
         return;
@@ -252,8 +257,8 @@ fn equality_over_a_nocase_index_scans_the_table() {
         program.instructions.iter().map(|i| i.opcode).collect()
     };
     assert!(
-        !opcodes.contains(&Opcode::SeekIndexEq),
-        "db-core#1114 is fixed: assert the seek again for {sql:?}, got: {opcodes:?}"
+        opcodes.contains(&Opcode::SeekIndexEq),
+        "expected SeekIndexEq for {sql:?}, got: {opcodes:?}"
     );
     assert_eq!(
         our_rows(&db, &header, &schema, sql),

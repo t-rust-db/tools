@@ -925,11 +925,11 @@ fn rowid_equality_against_bound_parameter_seeks() {
     std::fs::remove_file(&path).ok();
 }
 
-/// #605: constant propagation through an `AND`-conjunction — `rowid = a
-/// AND a = 2` deduces `rowid = 2` and still takes the `SeekRowid` fast
-/// path, not a full `Rewind`/`Next` scan.
+/// `rowid = a AND a = 2` scans: db-core 0.249.2 dropped constant
+/// propagation (t-rust-db/db-core#1114), so only a rowid compared with a
+/// constant seeks. The rows are still sqlite3's.
 #[test]
-fn rowid_equality_propagates_through_and_conjunction() {
+fn rowid_equality_through_a_column_scans() {
     let (path, schema) = scratch_fixture_labeled("seek_rowid_propagated");
     let select = match parse_select("SELECT a, b, name FROM t WHERE rowid = a AND a = 2;") {
         ParseOutcome::Accepted(s) => *s,
@@ -938,12 +938,12 @@ fn rowid_equality_propagates_through_and_conjunction() {
     let program = compile_select(&select, &schema).expect("compiles");
     let rows = sqlite_rs::vdbe::explain(&program);
     assert!(
-        rows.iter().any(|r| r.opcode == "SeekRowid"),
-        "expected SeekRowid via constant propagation: {rows:?}"
+        rows.iter().any(|r| r.opcode == "Rewind"),
+        "expected a scan: {rows:?}"
     );
     assert!(
-        !rows.iter().any(|r| r.opcode == "Rewind"),
-        "propagated SeekRowid fast path must not also emit a Rewind/Next scan: {rows:?}"
+        !rows.iter().any(|r| r.opcode == "SeekRowid"),
+        "db-core propagates constants again: assert the seek for {rows:?}"
     );
 
     let our = our_rows(

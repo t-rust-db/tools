@@ -403,7 +403,7 @@ dependencies = [
 [[package]]
 name = "cypher"
 version = "0.0.0"
-source = "git+https://github.com/t-rust-db/db-extensions?rev=cc616d143ec463965227adf03e17e22d97875a31#cc616d143ec463965227adf03e17e22d97875a31"
+source = "git+https://github.com/t-rust-db/db-extensions?rev=79a68429e7f5784121646010b06fd1820dbbd4cb#79a68429e7f5784121646010b06fd1820dbbd4cb"
 dependencies = [
  "db-core",
 ]
@@ -462,8 +462,8 @@ dependencies = [
 
 [[package]]
 name = "db-core"
-version = "0.249.1"
-source = "git+https://github.com/t-rust-db/db-core?tag=v0.249.1#bb49a941522bd29e4a2054197fbbb46d55326b4c"
+version = "0.249.2"
+source = "git+https://github.com/t-rust-db/db-core?tag=v0.249.2#35090c36303477b94510f5a0ce01eefe22a3e661"
 dependencies = [
  "memmap2",
 ]
@@ -2245,7 +2245,7 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 [[package]]
 name = "uuid"
 version = "0.0.0"
-source = "git+https://github.com/t-rust-db/db-extensions?rev=cc616d143ec463965227adf03e17e22d97875a31#cc616d143ec463965227adf03e17e22d97875a31"
+source = "git+https://github.com/t-rust-db/db-extensions?rev=79a68429e7f5784121646010b06fd1820dbbd4cb#79a68429e7f5784121646010b06fd1820dbbd4cb"
 dependencies = [
  "db-core",
 ]

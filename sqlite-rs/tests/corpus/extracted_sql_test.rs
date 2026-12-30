@@ -30,10 +30,8 @@
 //! filenames `tools/extract_sql_corpus.py` writes per category) rather than
 //! once over both combined, so `make test-tcl`/`make test-sqllogictest` can
 //! select just one via cargo's test-name substring filter (`_tcl`/
-//! `_sqllogictest`) without a second test binary. The SELECT-invalid ratchet
-//! ([`SELECT_INVALID_BASELINE`]) stays combined — its baseline count was
-//! derived and is documented against the combined corpus, and splitting it
-//! would require re-deriving two baselines for no invariant-strength gain.
+//! `_sqllogictest`) without a second test binary. The SELECT-invalid check
+//! stays combined: splitting it would gain no invariant strength.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -244,48 +242,11 @@ fn deeply_nested_expressions_hit_the_depth_guard_instead_of_the_stack() {
     }
 }
 
-/// Ceiling for [`no_extracted_select_is_reported_invalid`] — the count of
-/// extracted SELECTs the V2 parser currently misreports as `Invalid` when they
-/// are valid SQL it merely doesn't implement yet.
-///
-/// The target is 0. Every one of these is a real diagnostics bug: `Invalid`
-/// asserts the SQL is malformed, whereas `Unsupported` is what a
-/// recognized-but-unimplemented construct should yield. The known causes,
-/// #113 fixed the bulk of these (#110), taking the count from 131 to 7;
-/// #239 fixed the two `GROUP BY` cases, taking it to 5. #375/#377 (V6.1's
-/// `WITH`/`UNION` parsing) made three more pre-existing misclassifications
-/// reachable — a quoted alias on a plain-`UNION` arm, `[NOT] MATERIALIZED`
-/// after `WITH cte AS`, and a `WITH`-clause feeding `INSERT` instead of
-/// `SELECT` — all fixed in the same PR (#403) that made them reachable,
-/// which also fixed the single-quoted-alias bug at its root (`opt_alias`)
-/// instead of leaving it to keep resurfacing every time a future ticket
-/// parses one arm/branch deeper, taking the count from 8 to 3. The
-/// remainder, all valid SQL real sqlite3 accepts:
-///
-/// - `temp.sqlite_master` — schema-qualified name with a keyword schema
-/// - `SELECT (VALUES(1),(2))` — VALUES in expression position
-///
-/// The third historical case, `SELECT release FROM savepoint`
-/// (non-reserved keywords used as identifiers, SQLite's `%fallback ID`),
-/// dropped out of the sampled corpus when the vendored TCL/sqllogictest
-/// subset widened past V4 (joins/subqueries/aggregates) up through V7
-/// (transactions/pragmas/CTEs) — coincidental corpus churn under the
-/// per-shape/per-category caps, not a parser fix. The underlying bug is
-/// still real; re-raise this baseline back to 3 if a future re-widening
-/// resurfaces it rather than treating this drop as the fix.
-///
-/// Tracked by #110 (follow-up to #70); lower this number as the parser grows —
-/// never raise it without a documented cause like the #240/#257/#403 bumps
-/// above. A raise means a regression that reclassified valid SQL as
-/// malformed.
-const SELECT_INVALID_BASELINE: usize = 1;
-
 /// Invariant 2: the parser must not call real, SQLite-accepted SELECT invalid.
 /// `Unsupported` is expected and fine — the V2 grammar is a deliberate slice.
 ///
-/// Enforced as a downward ratchet against [`SELECT_INVALID_BASELINE`] rather
-/// than at zero, so the existing misclassifications stay visible and counted
-/// instead of being silently tolerated.
+/// No extracted SELECT is misreported since db-core 0.249.2
+/// (t-rust-db/db-core#1112).
 #[test]
 fn no_extracted_select_is_reported_invalid() {
     let mut failures = Vec::new();
@@ -309,25 +270,14 @@ fn no_extracted_select_is_reported_invalid() {
 
     println!(
         "extracted SELECT: {accepted} accepted, {unsupported} unsupported, \
-         {} invalid (baseline {SELECT_INVALID_BASELINE})",
+         {} invalid",
         failures.len()
     );
 
     assert!(
-        failures.len() <= SELECT_INVALID_BASELINE,
-        "parser reported {} valid SELECT statement(s) as Invalid, above the \
-         baseline of {SELECT_INVALID_BASELINE} — this is a regression that \
-         reclassified valid SQL as malformed:\n{}",
+        failures.is_empty(),
+        "parser reported {} valid SELECT statement(s) as Invalid:\n{}",
         failures.len(),
         failures.join("\n")
-    );
-
-    assert!(
-        failures.len() >= SELECT_INVALID_BASELINE,
-        "parser now misreports only {} SELECT(s) as Invalid, below the \
-         baseline of {SELECT_INVALID_BASELINE} — good news: lower \
-         SELECT_INVALID_BASELINE to {} to lock the improvement in.",
-        failures.len(),
-        failures.len()
     );
 }
