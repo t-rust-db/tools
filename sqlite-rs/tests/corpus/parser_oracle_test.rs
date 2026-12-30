@@ -55,10 +55,7 @@ const CASES: &[(&str, Outcome)] = &[
     ),
     // #377: plain UNION now parses (dedup wired up in codegen, #378).
     ("SELECT a FROM t UNION SELECT b FROM t", Outcome::Accept),
-    (
-        "SELECT a FROM t INTERSECT SELECT b FROM t",
-        Outcome::Unsupported,
-    ),
+    ("SELECT a FROM t INTERSECT SELECT b FROM t", Outcome::Accept),
     ("SELECT (SELECT a FROM t) FROM t", Outcome::Accept),
     // #375: non-recursive WITH/CTEs now parse; WITH RECURSIVE remains
     // Unsupported (codegen resolution of the CTE name in FROM is #376).
@@ -72,7 +69,7 @@ const CASES: &[(&str, Outcome)] = &[
     ),
     ("SELECT * FROM t WHERE a IN u", Outcome::Unsupported),
     ("SELECT * FROM (SELECT 1 AS a) AS x", Outcome::Accept),
-    ("VALUES(2)", Outcome::Unsupported),
+    ("VALUES(2)", Outcome::Accept),
     // #287: HAVING without GROUP BY now filters the implicit
     // whole-table group's aggregate result — previously (#239)
     // Unsupported.

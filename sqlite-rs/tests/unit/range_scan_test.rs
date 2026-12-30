@@ -229,7 +229,8 @@ fn in_list_with_duplicate_values_does_not_duplicate_the_row() {
 fn like_prefix_matches_bare_prefix_and_extended_strings() {
     let (db, schema) = text_fixture("like_prefix_basic");
     let program = compile(&schema, "SELECT id FROM t WHERE name LIKE 'foo%'");
-    assert!(uses(&program, Opcode::SeekIndexGE));
+    // Scanned, not sought: `LIKE` ignores ASCII case and the index does not.
+    assert!(!uses(&program, Opcode::SeekIndexGE));
 
     let rows = run_rows(&db, &schema, "SELECT id FROM t WHERE name LIKE 'foo%'");
     let mut ids: Vec<i64> = rows

@@ -20,7 +20,7 @@
     clippy::arithmetic_side_effects
 )]
 
-use sqlite_rs::codegen::{compile_select, CodegenError};
+use sqlite_rs::codegen::compile_select;
 use sqlite_rs::parser::{parse_select, ParseOutcome};
 use sqlite_rs::schema::{IndexSchema, IndexedColumn, TableSchema};
 use sqlite_rs::vdbe::{Collation, Opcode, Program};
@@ -86,17 +86,6 @@ fn compile(sql: &str, schema: &TableSchema) -> Program {
     match compile_select(&select, schema) {
         Ok(program) => program,
         Err(e) => panic!("expected {sql:?} to compile, got {e:?}"),
-    }
-}
-
-fn compile_err(sql: &str, schema: &TableSchema) -> CodegenError {
-    let select = match parse_select(sql) {
-        ParseOutcome::Accepted(select) => *select,
-        other => panic!("expected {sql:?} to parse, got {other:?}"),
-    };
-    match compile_select(&select, schema) {
-        Ok(_) => panic!("expected {sql:?} to be rejected by codegen"),
-        Err(e) => e,
     }
 }
 
@@ -253,12 +242,8 @@ fn without_rowid_table_never_substitutes_rowid() {
 }
 
 // ---------------------------------------------------------------
-// Aggregates without GROUP BY (#287): `count`/`sum`/`avg`/`min`/`max`
-// now compile via the implicit whole-table group — previously (#268)
-// every aggregate call without GROUP BY was rejected outright, since
-// this codebase had no grouping pass at all yet. `total`/
-// `group_concat` still have no `crate::vdbe::aggregate::AggState`
-// accumulator (see `classify_aggregate`), so they remain rejected.
+// Aggregates without GROUP BY (#287): they compile via the implicit
+// whole-table group. `total`/`group_concat` since db-core v0.249.0.
 // ---------------------------------------------------------------
 
 #[test]
@@ -271,25 +256,10 @@ fn aggregate_calls_without_group_by_compile_via_the_implicit_whole_table_group()
         "SELECT avg(id) FROM t",
         "SELECT max(id) FROM t",
         "SELECT min(id) FROM t",
-    ] {
-        drop(compile(sql, &s));
-    }
-}
-
-#[test]
-fn aggregates_without_an_agg_state_accumulator_are_still_rejected_as_unsupported() {
-    let s = schema(PLAIN_DDL, &["id", "name"]);
-    for sql in [
         "SELECT total(id) FROM t",
         "SELECT group_concat(name) FROM t",
     ] {
-        match compile_err(sql, &s) {
-            CodegenError::Unsupported { reason } => assert!(
-                reason.contains("aggregate") || reason.contains("supported"),
-                "{sql:?} rejected for the wrong reason: {reason}"
-            ),
-            other => panic!("{sql:?} expected Unsupported, got {other:?}"),
-        }
+        drop(compile(sql, &s));
     }
 }
 
@@ -468,12 +438,12 @@ fn in_list_on_an_unindexed_column_falls_back_to_the_null_guard_machinery() {
 }
 
 #[test]
-fn like_prefix_on_indexed_column_compiles_to_a_range_seek() {
+fn like_prefix_on_indexed_column_is_not_a_range_seek() {
+    // `LIKE` ignores ASCII case, which a `BINARY` index does not (db-core v0.249.0).
     let s = schema_with_index(PLAIN_DDL, &["id", "name"], "name");
     let program = compile("SELECT id FROM t WHERE name LIKE 'foo%'", &s);
-    assert!(uses(&program, Opcode::SeekIndexGE));
-    assert!(uses(&program, Opcode::IdxCompareGT));
-    assert!(!uses(&program, Opcode::Function));
+    assert!(!uses(&program, Opcode::SeekIndexGE));
+    assert!(uses(&program, Opcode::Function));
 }
 
 #[test]
@@ -513,7 +483,7 @@ fn glob_prefix_on_indexed_column_compiles_to_a_range_seek() {
     let s = schema_with_index(PLAIN_DDL, &["id", "name"], "name");
     let program = compile("SELECT id FROM t WHERE name GLOB 'foo*'", &s);
     assert!(uses(&program, Opcode::SeekIndexGE));
-    assert!(uses(&program, Opcode::IdxCompareGT));
+    assert!(uses(&program, Opcode::IdxCompareGE));
     assert!(!uses(&program, Opcode::Function));
 }
 
