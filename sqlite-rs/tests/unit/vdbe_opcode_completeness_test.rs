@@ -24,8 +24,9 @@ use sqlite_rs::vdbe::Opcode;
 const KNOWN_UNIMPLEMENTED: &[&str] = &["If", "Move"];
 
 /// Opcodes db-core has that the harvest corpus never emits: window functions
-/// (db-core v0.249.0) are not in it.
-const BEYOND_HARVEST: &[&str] = &["Window"];
+/// (db-core v0.249.0) and the coroutine of `WITH RECURSIVE` (v0.250.0) are not
+/// in it.
+const BEYOND_HARVEST: &[&str] = &["EndCoroutine", "InitCoroutine", "Window", "Yield"];
 
 #[test]
 fn opcode_inventory_matches_harvested_set() {

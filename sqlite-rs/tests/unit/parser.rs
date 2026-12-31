@@ -769,7 +769,7 @@ fn test_scalar_subquery_parses() {
 
 // Non-recursive `WITH` (CTEs) is now supported (#375) — see the
 // "#375: non-recursive WITH clause (CTEs)" test block below.
-// `WITH RECURSIVE` remains unsupported: `test_with_recursive_is_unsupported`.
+// `WITH RECURSIVE` parses too (db-core 0.250.0): `test_with_recursive_parses`.
 
 // ---- three-way outcome: invalid ----------------------------------------
 
@@ -1126,12 +1126,13 @@ fn test_with_clause_cte_referenced_in_from() {
     assert!(matches!(&from.first.kind, TableRefKind::Name(name) if name == "cte"));
 }
 
-/// `WITH RECURSIVE` is grammatically distinct and out of scope here —
-/// only the non-recursive form is implemented.
+/// `WITH RECURSIVE` parses into the same `with_clause` as the
+/// non-recursive form.
 #[test]
-fn test_with_recursive_is_unsupported() {
-    let msg = unsupported("WITH RECURSIVE cte AS (SELECT 1) SELECT * FROM cte");
-    assert!(msg.contains("RECURSIVE"), "message: {msg}");
+fn test_with_recursive_parses() {
+    let select = accept("WITH RECURSIVE cte AS (SELECT 1) SELECT * FROM cte");
+    let with_clause = select.with_clause.as_ref().expect("expected a WITH clause");
+    assert_eq!(with_clause.ctes.len(), 1);
 }
 
 /// `[NOT] MATERIALIZED` (SQLite 3.35+ CTE query-planner hint) is
