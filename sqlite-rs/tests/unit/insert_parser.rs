@@ -9,8 +9,8 @@
     clippy::panic
 )]
 
-use sqlite_rs::parser::ast::*;
-use sqlite_rs::parser::{parse_insert, ParseOutcome};
+use db_core::parser::ast::*;
+use db_core::parser::row::{parse_insert, ParseOutcome};
 
 fn accept(src: &str) -> Insert {
     match parse_insert(src) {

@@ -7,14 +7,14 @@
 //! `db-storage/src/row/schema/ddl_reader.rs`'s own inline unit tests against these same
 //! fixtures.
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsPageSource};
 
 use crate::oracle::corpus_dir;
 
-fn schemas_for(family: &str, name: &str) -> Vec<sqlite_rs::schema::TableSchema> {
+fn schemas_for(family: &str, name: &str) -> Vec<db_core::storage::row::schema::TableSchema> {
     let path = corpus_dir().join(family).join(name);
     let vfs = UnixVfs;
     let file = vfs

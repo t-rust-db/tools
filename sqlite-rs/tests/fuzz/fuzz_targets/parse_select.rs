@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #![no_main]
 
+use db_core::parser::row::parse_select;
 use libfuzzer_sys::fuzz_target;
-use sqlite_rs::parser::parse_select;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(src) = std::str::from_utf8(data) else {

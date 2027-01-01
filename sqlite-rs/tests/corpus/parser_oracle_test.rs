@@ -4,7 +4,7 @@
 //! SELECT-core parser and a live `sqlite3` oracle (issue #61's "Oracle
 //! parity" acceptance bar, spike 006's three-way outcome).
 //!
-//! Every case in `CASES` runs through `sqlite_rs::parser::parse_select`
+//! Every case in `CASES` runs through `db_core::parser::row::parse_select`
 //! and, when a pinned oracle is available, through `sqlite3 -readonly`
 //! against a scratch table `t(a, b, c)`:
 //!
@@ -16,7 +16,7 @@
 //!   say "syntax error" verbatim, but its exit code must be non-zero).
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
-use sqlite_rs::parser::{parse_select, parse_update, ParseOutcome};
+use db_core::parser::row::{parse_select, parse_update, ParseOutcome};
 use std::path::PathBuf;
 use std::process::Command;
 

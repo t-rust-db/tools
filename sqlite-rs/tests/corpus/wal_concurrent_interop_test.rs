@@ -56,21 +56,21 @@
 //!   reproduction of this ticket's "two terminals, both stay running"
 //!   acceptance sketch anyway.
 
+use db_core::engine::row::program;
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_statement;
-use sqlite_rs::dump::dump_database;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::checkpoint::checkpoint_passive;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vdbe::execute_transaction_step;
-use sqlite_rs::vfs::{AnyVfs, PageSource, UnixVfs};
+use db_core::codegen::row::compile_statement;
+use db_core::engine::row::dump::dump_database;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::checkpoint::checkpoint_passive;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{AnyVfs, PageSource, UnixVfs};
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 use crate::wal_write_interop_test::{declared_page_size, scratch_db};
@@ -220,8 +220,8 @@ fn run_our_session(vfs: &UnixVfs, db: &Path, page_size: u32, stmts: &[&str]) {
             read_schema(&mut schema_cursor, header.text_encoding).unwrap()
         };
         let program = compile_statement(stmt, &schemas, &[]).unwrap();
-        let (_, ac) =
-            execute_transaction_step(&program, Rc::clone(&pager), header, autocommit).unwrap();
+        let db_core::engine::row::program::Step { autocommit: ac, .. } =
+            program::step(&program, &Rc::clone(&pager), header, autocommit).unwrap();
         autocommit = ac;
     }
 }
@@ -239,7 +239,7 @@ fn our_select_t(vfs: &UnixVfs, db: &Path) -> String {
         .iter()
         .map(|row| {
             row.iter()
-                .map(sqlite_rs::format::format_list_value)
+                .map(db_core::storage::row::format::format_list_value)
                 .collect()
         })
         .collect();
@@ -281,7 +281,7 @@ fn sqlite_rs_writes_wal_and_oracle_reads_live() {
     );
 
     assert!(
-        sqlite_rs::vfs::companion_path(&db, "-wal").exists(),
+        db_core::storage::row::vfs::companion_path(&db, "-wal").exists(),
         "a -wal file must exist once sqlite-rs has committed a WAL-mode write"
     );
     assert_eq!(
@@ -312,7 +312,7 @@ fn oracle_writes_wal_and_sqlite_rs_reads_live() {
 
     let vfs = UnixVfs;
     assert!(
-        sqlite_rs::vfs::companion_path(&db, "-wal").exists(),
+        db_core::storage::row::vfs::companion_path(&db, "-wal").exists(),
         "the oracle's still-open WAL write must leave a -wal file behind"
     );
     assert_eq!(our_select_t(&vfs, &db), "2|from-sqlite3");

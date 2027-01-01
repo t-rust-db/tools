@@ -11,8 +11,8 @@
 //! `dump_oracle_test.rs`, a separate, explicitly-scoped exception.
 
 use crate::oracle::corpus_dir;
-use sqlite_rs::dump::dump_database;
-use sqlite_rs::vfs::UnixVfs;
+use db_core::engine::row::dump::dump_database;
+use db_core::storage::row::vfs::UnixVfs;
 use std::path::PathBuf;
 
 pub const FAMILIES: &[&str] = &[

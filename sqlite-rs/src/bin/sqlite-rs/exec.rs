@@ -23,7 +23,7 @@ use std::process::ExitCode;
 
 use db_core::engine::row::RowEngine;
 use db_core::engine::{Cell, Engine};
-use sqlite_rs::parser::split_statements;
+use db_core::parser::row::split_statements;
 
 use crate::common::{create_if_missing, fatal};
 use crate::query::write_list_row;

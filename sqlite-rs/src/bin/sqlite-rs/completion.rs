@@ -11,7 +11,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use sqlite_rs::schema::TableSchema;
+use db_core::storage::row::schema::TableSchema;
 
 /// Common SQL keywords worth completing. Not exhaustive (the parser's
 /// own keyword table is private) — this is a completion candidate
@@ -194,7 +194,7 @@ impl db_cli::Completer for SchemaCompleter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlite_rs::record::Collation;
+    use db_core::storage::row::record::Collation;
 
     fn schema(name: &str, columns: &[&str]) -> TableSchema {
         let columns: Vec<String> = columns.iter().map(|s| s.to_string()).collect();

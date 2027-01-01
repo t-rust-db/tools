@@ -15,19 +15,19 @@
 //! `tests/corpus/parser_oracle_test.rs`'s scratch-db-plus-oracle
 //! pattern rather than inventing a new harness.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 
-use sqlite_rs::codegen::{compile_select, explain_query_plan, CodegenError};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::TableSchema;
-use sqlite_rs::vdbe::execute_with_db;
-use sqlite_rs::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::{compile_select, explain_query_plan, CodegenError};
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::TableSchema;
+use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsPageSource};
 
-fn accepted_select(src: &str) -> sqlite_rs::parser::ast::Select {
+fn accepted_select(src: &str) -> db_core::parser::ast::Select {
     match parse_select(src) {
         ParseOutcome::Accepted(select) => *select,
         other => panic!("expected accept for {src:?}, got {other:?}"),
@@ -66,7 +66,7 @@ fn bare_table(name: &str) -> TableSchema {
         database: 0,
         columns: vec!["a".to_string()],
         column_types: vec![String::new()],
-        column_collations: vec![sqlite_rs::record::Collation::Binary],
+        column_collations: vec![db_core::storage::row::record::Collation::Binary],
         without_rowid: false,
         strict: false,
         is_virtual: false,
@@ -233,7 +233,7 @@ fn our_rows(path: &Path, schema: &TableSchema, sql: &str) -> Option<Vec<Vec<Valu
     file.read_at(&mut header_buf, 0).unwrap();
     let header = DatabaseHeader::parse(&header_buf).unwrap();
     let source = VfsPageSource::open(&vfs, path, header.page_size).unwrap();
-    execute_with_db(&program, Rc::new(source), header).ok()
+    program::read(&program, Rc::new(source), header).ok()
 }
 
 fn oracle_rows(oracle: &Path, db: &Path, sql: &str) -> Vec<Vec<String>> {
@@ -774,7 +774,7 @@ fn order_by_limit_compiles_a_bounded_sorter_and_matches_full_sort() {
         other => panic!("expected the parser to accept this query, got {other:?}"),
     };
     let program = compile_select(&select, &schema).expect("compiles");
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     let sorter_open = rows
         .iter()
         .find(|r| r.opcode == "SorterOpen")
@@ -819,7 +819,7 @@ fn distinct_with_order_by_and_limit_leaves_the_sorter_unbounded() {
         other => panic!("expected the parser to accept this query, got {other:?}"),
     };
     let program = compile_select(&select, &schema).expect("compiles");
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     let sorter_open = rows
         .iter()
         .find(|r| r.opcode == "SorterOpen")
@@ -842,7 +842,7 @@ fn rowid_equality_seeks_and_matches_oracle() {
         other => panic!("expected the parser to accept this query, got {other:?}"),
     };
     let program = compile_select(&select, &schema).expect("compiles");
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "SeekRowid"),
         "expected SeekRowid in the compiled program: {rows:?}"
@@ -898,7 +898,7 @@ fn rowid_equality_against_bound_parameter_seeks() {
     };
     let (path, schema) = scratch_fixture_labeled("seek_rowid_param");
     let program = compile_select(&select, &schema).expect("compiles");
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(rows.iter().any(|r| r.opcode == "Variable"));
     assert!(rows.iter().any(|r| r.opcode == "SeekRowid"));
 
@@ -908,7 +908,7 @@ fn rowid_equality_against_bound_parameter_seeks() {
     file.read_at(&mut header_buf, 0).unwrap();
     let header = DatabaseHeader::parse(&header_buf).unwrap();
     let source = VfsPageSource::open(&vfs, &path, header.page_size).unwrap();
-    let result = sqlite_rs::vdbe::execute_with_db_and_params(
+    let result = db_core::engine::row::program::read_with_params(
         &program,
         Rc::new(source),
         header,
@@ -935,7 +935,7 @@ fn rowid_equality_through_a_column_seeks() {
         other => panic!("expected the parser to accept this query, got {other:?}"),
     };
     let program = compile_select(&select, &schema).expect("compiles");
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "SeekRowid"),
         "expected a seek: {rows:?}"
@@ -1260,7 +1260,7 @@ fn group_by_excludes_unreferenced_columns_from_the_sort_record() {
         other => panic!("expected the parser to accept this query, got {other:?}"),
     };
     let program = compile_select(&select, &schema).expect("compiles");
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     let sorter_insert = rows
         .iter()
         .find(|r| r.opcode == "MakeRecord")
@@ -1468,7 +1468,7 @@ fn plain_group_by_compiles_the_sorter_strategy() {
         other => panic!("expected the parser to accept this query, got {other:?}"),
     };
     let program = compile_select(&select, &schema).expect("compiles");
-    let opcodes: Vec<&str> = sqlite_rs::vdbe::explain(&program)
+    let opcodes: Vec<&str> = db_core::vm::row::explain(&program)
         .iter()
         .map(|r| r.opcode)
         .collect();
@@ -1524,7 +1524,7 @@ fn distinct_aggregate_group_by_still_compiles_the_sorter_strategy() {
         other => panic!("expected the parser to accept this query, got {other:?}"),
     };
     let program = compile_select(&select, &schema).expect("compiles");
-    let opcodes: Vec<&str> = sqlite_rs::vdbe::explain(&program)
+    let opcodes: Vec<&str> = db_core::vm::row::explain(&program)
         .iter()
         .map(|r| r.opcode)
         .collect();

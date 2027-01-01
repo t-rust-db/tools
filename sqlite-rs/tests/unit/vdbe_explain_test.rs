@@ -11,7 +11,8 @@
 //! named scenarios for the compiled-program printer
 //! (`src/vdbe/explain.rs`).
 
-use sqlite_rs::vdbe::{explain, Collation, Instruction, Opcode, Program, P4};
+use db_core::value::Collation;
+use db_core::vm::row::{explain, Instruction, Opcode, Program, P4};
 
 #[test]
 fn explain_renders_one_row_per_instruction_all_columns() {

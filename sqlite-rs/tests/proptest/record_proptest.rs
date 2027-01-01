@@ -16,9 +16,11 @@
     clippy::arithmetic_side_effects
 )]
 
+use db_core::storage::row::record::{
+    decode_column, decode_record, decode_varint, TextEncoding, Value,
+};
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
-use sqlite_rs::record::{decode_column, decode_record, decode_varint, TextEncoding, Value};
 
 /// Minimal-length varint encoder mirroring `decode_varint`'s bit layout
 /// (7 bits/byte, big-endian, high-bit continuation flag; the 9-byte

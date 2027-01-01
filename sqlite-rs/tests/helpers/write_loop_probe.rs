@@ -15,16 +15,16 @@
 
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
+use db_core::engine::row::program;
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_statement;
-use sqlite_rs::dump;
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vdbe::execute_transaction_step;
-use sqlite_rs::vfs::UnixVfs;
+use db_core::codegen::row::compile_statement;
+use db_core::engine::row::dump;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::UnixVfs;
 
 fn main() {
     let path = std::env::args()
@@ -53,8 +53,9 @@ fn main() {
         ] {
             let program = compile_statement(&stmt, &schemas, &[])
                 .unwrap_or_else(|e| panic!("compiling {stmt:?}: {e}"));
-            let (_, ac) = execute_transaction_step(&program, Rc::clone(&pager), header, autocommit)
-                .unwrap_or_else(|e| panic!("running {stmt:?}: {e}"));
+            let db_core::engine::row::program::Step { autocommit: ac, .. } =
+                program::step(&program, &Rc::clone(&pager), header, autocommit)
+                    .unwrap_or_else(|e| panic!("running {stmt:?}: {e}"));
             autocommit = ac;
         }
     }

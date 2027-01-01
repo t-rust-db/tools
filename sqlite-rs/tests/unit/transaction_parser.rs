@@ -6,8 +6,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use sqlite_rs::parser::ast::*;
-use sqlite_rs::parser::{parse_begin, parse_commit, parse_rollback, ParseOutcome};
+use db_core::parser::ast::*;
+use db_core::parser::row::{parse_begin, parse_commit, parse_rollback, ParseOutcome};
 
 fn accept_begin(src: &str) -> Begin {
     match parse_begin(src) {

@@ -4,8 +4,9 @@
 
 use libfuzzer_sys::fuzz_target;
 
-use sqlite_rs::record::Value;
-use sqlite_rs::vdbe::{compare, Collation};
+use db_core::storage::row::record::Value;
+use db_core::value::Collation;
+use db_core::vm::row::compare;
 use std::cmp::Ordering;
 
 // Discharges spec 008 Requirement 2's total-order properties for `compare`:

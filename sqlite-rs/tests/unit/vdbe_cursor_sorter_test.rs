@@ -16,15 +16,15 @@
 //! `TableCursor` call. Hand-assembly (not codegen, #91) is this ticket's
 //! own acceptance bar — see spec 009's `Traceability Note`.
 
+use db_core::engine::row::program;
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::record::Value;
-use sqlite_rs::vdbe::{
-    execute, execute_with_db, Collation, Instruction, Opcode, Program, SortKeyColumn, P4,
-};
-use sqlite_rs::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::value::Collation;
+use db_core::vm::row::{Instruction, Opcode, Program, SortKeyColumn, P4};
 
 fn open_db(fixture: &str) -> (Rc<dyn PageSource>, DatabaseHeader) {
     let path = Path::new("tests/corpus/fixtures/btrees").join(fixture);
@@ -53,7 +53,7 @@ fn full_scan_program_matches_oracle_row_for_row() {
         /* 6 */ Instruction::new(Opcode::Next, 0, 3, 0), // loop to pc 3 if more rows
         /* 7 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute_with_db(&program, source, header).unwrap();
+    let rows = program::read(&program, source, header).unwrap();
 
     assert_eq!(rows.len(), 3000);
     assert_eq!(
@@ -118,7 +118,7 @@ fn order_by_program_emits_rows_in_sorted_order() {
         Instruction::new(Opcode::SorterNext, 1, 10, 0), // jump to pc 10 if more rows
         /* 14 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute_with_db(&program, source, header).unwrap();
+    let rows = program::read(&program, source, header).unwrap();
 
     assert_eq!(rows.len(), 3000);
     assert_eq!(rows[0], vec![Value::Integer(3000)]);
@@ -169,7 +169,7 @@ fn distinct_program_discards_rows_already_seen() {
         /* 13 */ Instruction::new(Opcode::ResultRow, 0, 1, 0),
         /* 14 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute(&program).unwrap();
+    let rows = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
 
     assert_eq!(
         rows,

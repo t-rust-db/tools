@@ -7,6 +7,7 @@
 //! primitive, exercised here through `compile_begin`/`Pager::flush`
 //! instead.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,13 +15,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_statement;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vdbe::execute_transaction_step;
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::codegen::row::compile_statement;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 
@@ -56,7 +56,7 @@ fn header_of(vfs: &UnixVfs, db: &Path, page_size: u32) -> DatabaseHeader {
 struct OurSession {
     pager: Rc<RefCell<Pager>>,
     header: DatabaseHeader,
-    schemas: Vec<sqlite_rs::schema::TableSchema>,
+    schemas: Vec<db_core::storage::row::schema::TableSchema>,
     autocommit: bool,
 }
 
@@ -79,9 +79,9 @@ impl OurSession {
 
     fn exec(&mut self, stmt: &str) {
         let program = compile_statement(stmt, &self.schemas, &[]).unwrap();
-        let (_, autocommit) = execute_transaction_step(
+        let db_core::engine::row::program::Step { autocommit, .. } = program::step(
             &program,
-            Rc::clone(&self.pager),
+            &Rc::clone(&self.pager),
             self.header,
             self.autocommit,
         )

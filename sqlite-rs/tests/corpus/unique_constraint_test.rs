@@ -8,18 +8,18 @@
 //! a `UNIQUE` index via the oracle, run our own codegen, and check the
 //! oracle's own `PRAGMA integrity_check` plus row counts.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_insert;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::parser::{parse_insert, ParseOutcome};
-use sqlite_rs::schema::{read_schema, TableSchema};
-use sqlite_rs::vdbe::execute_with_writable_db;
-use sqlite_rs::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::compile_insert;
+use db_core::parser::row::{parse_insert, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::schema::{read_schema, TableSchema};
+use db_core::storage::row::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
 
 use crate::oracle::{assert_integrity_check_ok, pinned_oracle, skip_no_oracle};
 
@@ -114,7 +114,7 @@ fn insert_rejects_duplicate_unique_key_by_default() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    let err = execute_with_writable_db(&program, pager, header).unwrap_err();
+    let err = program::write(&program, pager, header).unwrap_err();
     assert!(
         format!("{err:?}").contains("UNIQUE"),
         "expected a UNIQUE constraint error, got {err:?}"
@@ -154,7 +154,7 @@ fn insert_or_ignore_skips_duplicate_unique_key() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(oracle_select(&oracle, &db, "SELECT count(*) FROM t"), "2");
@@ -198,7 +198,7 @@ fn insert_or_replace_displaces_the_conflicting_row() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(oracle_select(&oracle, &db, "SELECT count(*) FROM t"), "2");

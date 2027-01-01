@@ -14,8 +14,8 @@
     clippy::arithmetic_side_effects
 )]
 
+use db_core::parser::row::tokenizer::{TokenKind, Tokenizer};
 use proptest::prelude::*;
-use sqlite_rs::parser::tokenizer::{TokenKind, Tokenizer};
 
 /// A small alphabet of tokens with an unambiguous, round-trippable
 /// source rendering, used to build random token streams and confirm
@@ -52,7 +52,7 @@ impl SampleToken {
     }
 
     fn expected_kind(&self) -> TokenKind {
-        use sqlite_rs::parser::tokenizer::Keyword;
+        use db_core::parser::row::tokenizer::Keyword;
         match self {
             SampleToken::Select => TokenKind::Keyword(Keyword::SELECT),
             SampleToken::From => TokenKind::Keyword(Keyword::FROM),
@@ -79,7 +79,7 @@ fn sample_token_strategy() -> impl Strategy<Value = SampleToken> {
         "[a-z][a-z0-9_]{0,8}"
             .prop_filter("must not be a keyword", |s| {
                 !matches!(
-                    sqlite_rs::parser::tokenizer::Tokenizer::tokenize(s)
+                    db_core::parser::row::tokenizer::Tokenizer::tokenize(s)
                         .into_iter()
                         .next()
                         .map(|t| t.kind),

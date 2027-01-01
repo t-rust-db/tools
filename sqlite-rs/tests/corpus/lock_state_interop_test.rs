@@ -1,6 +1,6 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
-//! #357 cross-compat proof for the [`sqlite_rs::vfs::FileLockState`]
+//! #357 cross-compat proof for the [`db_core::storage::row::vfs::FileLockState`]
 //! ladder against a live, stock `sqlite3` process — spike 005
 //! (`tests/spike/005_locking_interop/findings.md`) validated the byte
 //! offsets in isolation; these tests exercise the state machine itself in
@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::vfs::{FileLockState, LockLevel};
+use db_core::storage::row::vfs::{FileLockState, LockLevel};
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 

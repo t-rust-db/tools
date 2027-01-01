@@ -12,8 +12,8 @@
 use std::fmt::Write as _;
 use std::io::{self, Write};
 
-use sqlite_rs::format::{csv_quote, write_csv_value, write_query_value};
-use sqlite_rs::record::Value;
+use db_core::storage::row::format::{csv_quote, write_csv_value, write_query_value};
+use db_core::storage::row::record::Value;
 
 use crate::common::CSV_ROW_TERMINATOR;
 

@@ -30,12 +30,12 @@ mod harness;
 #[allow(dead_code)]
 mod oracle;
 
+use db_core::engine::row::dump::dump_database;
+use db_core::storage::row::format::{format_csv_value, format_list_value};
+use db_core::storage::row::record::Value;
+use db_core::storage::row::vfs::{companion_path, UnixVfs};
 use harness::{discover_fixtures, FAMILIES};
 use oracle::{oracle_csv_output, oracle_list_output, pinned_oracle, skip_no_oracle};
-use sqlite_rs::dump::dump_database;
-use sqlite_rs::format::{format_csv_value, format_list_value};
-use sqlite_rs::record::Value;
-use sqlite_rs::vfs::{companion_path, UnixVfs};
 use std::path::Path;
 
 fn journalstates_fixture(name: &str) -> std::path::PathBuf {

@@ -8,21 +8,22 @@
 //! `-csv` switches row rendering to CSV — matching plain
 //! `sqlite3 file "sql"`, neither mode prints a header row.
 
+use db_core::engine::row::program;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::rc::Rc;
 
 use db_core::codegen::row::dispatch::{compile_select_statement, explain_select_statement};
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{compile_delete_with_catalog, compile_update_with_catalog, EqpRow};
-use sqlite_rs::dump;
-use sqlite_rs::format::{write_csv_value, write_query_value};
-use sqlite_rs::parser::ast::{Delete, ExplainBody, Select, Update};
-use sqlite_rs::parser::{parse_explain, parse_select, ParseOutcome};
-use sqlite_rs::schema::{read_schema, read_views, TableSchema, ViewSchema};
-use sqlite_rs::vdbe::{execute_with_db, explain, Program};
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::codegen::row::{compile_delete_with_catalog, compile_update_with_catalog, EqpRow};
+use db_core::engine::row::dump;
+use db_core::parser::ast::{Delete, ExplainBody, Select, Update};
+use db_core::parser::row::{parse_explain, parse_select, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::format::{write_csv_value, write_query_value};
+use db_core::storage::row::schema::{read_schema, read_views, TableSchema, ViewSchema};
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
+use db_core::vm::row::{explain, Program};
 
 use crate::common::{fatal, CSV_ROW_TERMINATOR};
 use crate::pragma_query::{execute_pragma_query, parse_pragma_query};
@@ -49,7 +50,7 @@ pub(crate) fn compile_select_program(
     eqp_mode: bool,
     schemas: &[TableSchema],
     views: &[ViewSchema],
-    stats_by_table: &std::collections::HashMap<String, sqlite_rs::planner::Stats>,
+    stats_by_table: &std::collections::HashMap<String, db_core::codegen::row::planner::Stats>,
 ) -> Result<SelectOutcome, String> {
     // db-core's dispatcher, not a copy of it: it also opens `WITHOUT
     // ROWID` tables with index cursors, which the copy here did not.
@@ -200,7 +201,7 @@ pub fn run_query(raw_args: Vec<String>) -> ExitCode {
         Ok(v) => v,
         Err(e) => return fatal(path, &e),
     };
-    let stats_by_table = sqlite_rs::planner::load_stats(Rc::clone(&source), &header, &schemas);
+    let stats_by_table = db_core::engine::row::stats::load_stats(&*source, &header, &schemas);
 
     match compile_select_program(&select, eqp_mode, &schemas, &views, &stats_by_table) {
         Ok(SelectOutcome::Eqp(rows)) => {
@@ -290,9 +291,9 @@ fn run_explain_write(path: &Path, stmt: WriteStmt, query_plan: bool) -> ExitCode
 /// codegen path (single-table, joined, compound, and #260's FROM-less).
 fn finish_query(
     path: &Path,
-    program: &sqlite_rs::vdbe::Program,
+    program: &db_core::vm::row::Program,
     source: Rc<dyn PageSource>,
-    header: sqlite_rs::header::DatabaseHeader,
+    header: db_core::storage::row::header::DatabaseHeader,
     explain_flag: bool,
     csv: bool,
 ) -> ExitCode {
@@ -301,7 +302,7 @@ fn finish_query(
         return ExitCode::SUCCESS;
     }
 
-    let rows = match execute_with_db(program, source, header) {
+    let rows = match program::read(program, source, header) {
         Ok(r) => r,
         Err(e) => return fatal(path, &e),
     };
@@ -381,7 +382,7 @@ pub(crate) fn print_pragma_rows(
     pragma: &crate::pragma_query::PragmaQuery,
     schemas: &[TableSchema],
     views: &[ViewSchema],
-    header: &sqlite_rs::header::DatabaseHeader,
+    header: &db_core::storage::row::header::DatabaseHeader,
 ) -> ExitCode {
     match execute_pragma_query(pragma, schemas, views, header, path) {
         Ok(rows) => {

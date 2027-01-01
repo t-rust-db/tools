@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::pager::Pager;
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 use crate::oracle::{assert_integrity_check_ok, pinned_oracle, skip_no_oracle};
 

@@ -14,17 +14,18 @@
 //! discharging #91's "spike 008 vectors pass through the compiled path"
 //! acceptance bar.
 
+use db_core::engine::row::program;
 use std::path::Path;
 use std::process::Command;
 use std::rc::Rc;
 
-use sqlite_rs::codegen::compile_select;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::TableSchema;
-use sqlite_rs::vdbe::{execute, execute_with_db, explain};
-use sqlite_rs::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::compile_select;
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::TableSchema;
+use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::vm::row::explain;
 
 /// A single-row fixture table `t(a, b, name)`, scratch-built via a real
 /// `sqlite3` (same pattern as `tests/corpus/parser_oracle_test.rs`'s
@@ -83,7 +84,7 @@ fn run_select(path: &Path, schema: &TableSchema, sql: &str) -> Vec<Vec<Value>> {
     let program = compile_select(&select, schema).unwrap_or_else(|e| {
         panic!("compiling {sql:?}: {e}");
     });
-    execute_with_db(&program, Rc::new(source), header).unwrap()
+    program::read(&program, Rc::new(source), header).unwrap()
 }
 
 #[test]
@@ -294,7 +295,7 @@ fn from_less_select_compiles_a_bare_expression_list() {
         other => panic!("expected parse, got {other:?}"),
     };
     let program = compile_select(&select, &schema).unwrap();
-    let out = execute(&program).unwrap();
+    let out = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
     assert_eq!(
         out,
         vec![vec![
@@ -466,7 +467,7 @@ fn run_walker_vector(
     };
     let vfs = UnixVfs;
     let source = VfsPageSource::open(&vfs, path, header.page_size).unwrap();
-    let rows = execute_with_db(&program, Rc::new(source), header)
+    let rows = program::read(&program, Rc::new(source), header)
         .map_err(|e| format!("{expr}: exec error {e}"))?;
     let got = rows.first().and_then(|r| r.first()).cloned();
     if got.as_ref() != Some(expected) {
@@ -742,7 +743,10 @@ fn unknown_column_reference_is_rejected() {
     };
     let err = compile_select(&select, &schema).unwrap_err();
     assert!(
-        matches!(err, sqlite_rs::codegen::CodegenError::UnknownColumn { .. }),
+        matches!(
+            err,
+            db_core::codegen::row::CodegenError::UnknownColumn { .. }
+        ),
         "expected UnknownColumn, got {err:?}"
     );
 }

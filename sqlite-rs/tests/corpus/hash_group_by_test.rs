@@ -17,17 +17,18 @@
 //! Mirrors `index_ordered_group_by_test.rs`'s scratch-db-plus-oracle
 //! pattern.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::codegen::compile_select;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::schema::{read_schema, TableSchema};
-use sqlite_rs::vdbe::{execute_with_db, Opcode};
-use sqlite_rs::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::compile_select;
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::schema::{read_schema, TableSchema};
+use db_core::storage::row::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::vm::row::Opcode;
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 
@@ -62,7 +63,7 @@ fn page_size_of(db: &Path) -> u32 {
 
 fn read_header(db: &Path, page_size: u32) -> DatabaseHeader {
     let vfs = UnixVfs;
-    let pager = sqlite_rs::pager::Pager::open(&vfs, db, page_size).unwrap();
+    let pager = db_core::storage::row::pager::Pager::open(&vfs, db, page_size).unwrap();
     let raw = pager.read_page(1).unwrap();
     let mut buf = [0u8; 100];
     buf.copy_from_slice(&raw[..100]);
@@ -72,7 +73,7 @@ fn read_header(db: &Path, page_size: u32) -> DatabaseHeader {
 fn table_schema(db: &Path, header: &DatabaseHeader, table: &str) -> TableSchema {
     let vfs = UnixVfs;
     let source = VfsPageSource::open(&vfs, db, header.page_size).unwrap();
-    let mut cursor = sqlite_rs::btree::TableCursor::new(source, header, 1);
+    let mut cursor = db_core::storage::row::btree::TableCursor::new(source, header, 1);
     let schemas = read_schema(&mut cursor, header.text_encoding).unwrap();
     schemas
         .into_iter()
@@ -101,19 +102,21 @@ fn our_rows(db: &Path, header: &DatabaseHeader, schema: &TableSchema, sql: &str)
     let vfs = UnixVfs;
     let source: Rc<dyn PageSource> =
         Rc::new(VfsPageSource::open(&vfs, db, header.page_size).unwrap());
-    let rows = execute_with_db(&program, source, *header).unwrap_or_else(|e| panic!("exec: {e}"));
+    let rows = program::read(&program, source, *header).unwrap_or_else(|e| panic!("exec: {e}"));
     rows.iter()
         .map(|row| {
             row.iter()
                 .map(|v| match v {
-                    sqlite_rs::record::Value::Null => String::new(),
-                    sqlite_rs::record::Value::Integer(i) => i.to_string(),
+                    db_core::storage::row::record::Value::Null => String::new(),
+                    db_core::storage::row::record::Value::Integer(i) => i.to_string(),
                     // The CLI's own REAL rendering (`100.0`, not
                     // Rust's `100`) — the oracle's `-list` output is
                     // what this is diffed against.
-                    sqlite_rs::record::Value::Real(r) => sqlite_rs::format::format_real(*r),
-                    sqlite_rs::record::Value::Text(s) => s.to_string(),
-                    sqlite_rs::record::Value::Blob(_) => "<blob>".to_string(),
+                    db_core::storage::row::record::Value::Real(r) => {
+                        db_core::storage::row::format::format_real(*r)
+                    }
+                    db_core::storage::row::record::Value::Text(s) => s.to_string(),
+                    db_core::storage::row::record::Value::Blob(_) => "<blob>".to_string(),
                 })
                 .collect::<Vec<_>>()
                 .join("|")

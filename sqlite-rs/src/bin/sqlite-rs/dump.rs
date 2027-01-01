@@ -8,9 +8,9 @@ use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use sqlite_rs::dump::dump_database;
-use sqlite_rs::format::{csv_quote, format_csv_value, format_list_value};
-use sqlite_rs::vfs::UnixVfs;
+use db_core::engine::row::dump::dump_database;
+use db_core::storage::row::format::{csv_quote, format_csv_value, format_list_value};
+use db_core::storage::row::vfs::UnixVfs;
 
 use crate::common::{degraded_exit_code, fatal, CSV_ROW_TERMINATOR};
 

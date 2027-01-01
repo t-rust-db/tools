@@ -11,8 +11,8 @@
     clippy::arithmetic_side_effects
 )]
 
-use sqlite_rs::parser::ast::*;
-use sqlite_rs::parser::{parse_explain, parse_select, parse_update, ParseOutcome};
+use db_core::parser::ast::*;
+use db_core::parser::row::{parse_explain, parse_select, parse_update, ParseOutcome};
 
 fn accept(src: &str) -> Select {
     match parse_select(src) {

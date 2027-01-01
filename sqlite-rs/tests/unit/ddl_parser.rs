@@ -10,8 +10,8 @@
     clippy::panic
 )]
 
-use sqlite_rs::parser::ast::*;
-use sqlite_rs::parser::{
+use db_core::parser::ast::*;
+use db_core::parser::row::{
     parse_create_index, parse_create_table, parse_create_view, parse_drop_index, parse_drop_table,
     parse_drop_view, ParseOutcome,
 };

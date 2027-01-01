@@ -16,21 +16,22 @@
 //! pipeline accepts, compiles, and executes but whose *result* diverges
 //! from the file's expected block is a real bug — that counts as fail.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 
 use md5::{Digest, Md5};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{compile_select, resolve_from_table_schema, CodegenError};
-use sqlite_rs::dump;
-use sqlite_rs::format::{format_blob, format_real};
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::{read_schema, TableSchema};
-use sqlite_rs::vdbe::{execute, execute_with_db, ExecError};
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::codegen::row::{compile_select, resolve_from_table_schema, CodegenError};
+use db_core::engine::row::dump;
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::format::{format_blob, format_real};
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::{read_schema, TableSchema};
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
+use db_core::vm::row::ExecError;
 
 use crate::format::{Expected, QueryRecord, Record, SortMode};
 
@@ -258,7 +259,7 @@ fn run_query(db_path: &Path, record: &QueryRecord) -> Outcome {
             Ok(p) => p,
             Err(_) => return Outcome::Skip,
         };
-        return match execute(&program) {
+        return match db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program) {
             Ok(rows) => finish(record, &rows),
             Err(e) => Outcome::Fail(format!("executing: {e}")),
         };
@@ -313,7 +314,7 @@ fn run_query(db_path: &Path, record: &QueryRecord) -> Outcome {
         ) => return Outcome::Skip,
     };
 
-    let rows = match execute_with_db(&program, source, header) {
+    let rows = match program::read(&program, source, header) {
         Ok(r) => r,
         Err(ExecError::Unimplemented { .. }) => return Outcome::Skip,
         // An unknown scalar/aggregate function is a feature gap (V2
