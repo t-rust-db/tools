@@ -1875,7 +1875,6 @@ dependencies = [
  "db-cli",
  "db-core",
  "md-5",
- "proptest",
  "regex",
  "uuid 0.0.0",
 ]

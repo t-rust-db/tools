@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: clean help smoke test test-lib test-doc test-proptest loc lint hooks-install check-deny check-audit check-license-headers update vendor sbom sbom-dev supply-chain check-grammar-drift check-mvl-limit version version-pin check-mod-files verification verify fixtures extract-sql-corpus test-corpus test-sqllogictest test-tcl test-tiers test-spikes test-mcdc mcdc-obligations assurance check-assurance traceability coverage check-coverage mutants fuzz-btree fuzz-wal fuzz-decode-record fuzz-parse-select fuzz-scalar-functions fuzz-semantics-compare fuzz-smoke spike-001 spike-002 spike-003 spike-004 spike-005 spike-006 spike-007 spike-008 spike-009 opcodes silent-swallow docs docs-serve
+.PHONY: clean help smoke test test-lib test-doc loc lint hooks-install check-deny check-audit check-license-headers update vendor sbom sbom-dev supply-chain check-grammar-drift check-mvl-limit version version-pin check-mod-files verification verify fixtures extract-sql-corpus test-corpus test-sqllogictest test-tcl test-tiers test-spikes test-mcdc mcdc-obligations assurance check-assurance traceability coverage check-coverage mutants fuzz-btree fuzz-wal fuzz-decode-record fuzz-parse-select fuzz-scalar-functions fuzz-semantics-compare fuzz-smoke spike-001 spike-002 spike-003 spike-004 spike-005 spike-006 spike-007 spike-008 spike-009 opcodes silent-swallow docs docs-serve
 
 # Qualified-subset gate (issue #23). The engine lives in db-core and is gated
 # there; this crate is the CLI (src/bin, an stdout/stderr I/O boundary, exempt)
@@ -43,7 +43,7 @@ smoke: ## Build the binary and run --help / --version (must exit 0; the cheapest
 	@./target/debug/sqlite-rs --version
 	@echo "smoke: ok"
 
-test: ## Run every test except the corpus oracle diffs (unit, public-API, proptest, doctests — see test-corpus)
+test: ## Run every test except the corpus oracle diffs (unit, public-API, doctests — see test-corpus)
 	@# Build lock_probe helper binary first — cargo test doesn't build [[bin]] targets automatically
 	cargo build --locked --bin lock_probe
 	cargo test --locked
@@ -52,15 +52,12 @@ test: ## Run every test except the corpus oracle diffs (unit, public-API, propte
 # it stays a plain `cargo test` so that adding a test file can never drop it
 # from the suite. `--lib --bins --doc` together cover only three of cargo's
 # target kinds and would miss every `tests/*.rs` integration target — which
-# is exactly how `record_proptest` went unrun for as long as it did.
+# is exactly how a property-test target once went unrun for as long as it did.
 test-lib: ## Just the library unit tests (fastest inner loop)
 	cargo test --locked --lib
 
 test-doc: ## Just the doctests
 	cargo test --locked --doc
-
-test-proptest: ## Just the property tests
-	cargo test --locked --test record_proptest
 
 test-corpus: ## Run the fixture corpus / oracle harness against a pinned real sqlite3 (see .openspec/specs/004-corpus)
 	cargo test --locked --test corpus

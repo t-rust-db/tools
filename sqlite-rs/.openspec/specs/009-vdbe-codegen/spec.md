@@ -209,7 +209,7 @@ the just-produced duplicate row if present.
   correctly, which is how `SELECT * FROM t` stayed wrong after
   `SELECT id FROM t` was fixed (#131, #134)
 
-**Tests:** `tests/unit/codegen.rs::star_expansion_reads_the_rowid_alias_via_rowid`, `tests/unit/codegen.rs::rowid_alias_result_column_reads_via_rowid_not_column`, `benchmark:parity/sqlite-rs/tests/parity/v02.rs::star_expansion_acceptance_and_output_match_for_a_rowid_alias_table`
+**Tests:** `db-core:tests/unit/row_codegen_shape_test.rs::star_expansion_reads_the_rowid_alias_via_rowid`, `db-core:tests/unit/row_codegen_shape_test.rs::rowid_alias_result_column_reads_via_rowid_not_column`, `benchmark:parity/sqlite-rs/tests/parity/v02.rs::star_expansion_acceptance_and_output_match_for_a_rowid_alias_table`
 
 #### Scenario: `WHERE rowid = <literal or ?>` seeks directly instead of scanning
 
@@ -226,7 +226,7 @@ the just-produced duplicate row if present.
   compound conditions (`rowid = 5 AND x = 3`), DISTINCT, and any
   non-rowid column — those stay V4 per the issue's bounded scope
 
-**Tests:** `tests/unit/codegen.rs::rowid_alias_equality_compiles_to_seek_rowid`, `tests/unit/codegen.rs::bare_rowid_keyword_equality_compiles_to_seek_rowid`, `tests/unit/codegen.rs::rowid_equality_against_parameter_compiles_to_seek_rowid`, `tests/unit/codegen.rs::rowid_range_comparison_does_not_use_seek_rowid`, `tests/unit/codegen.rs::non_rowid_column_equality_does_not_use_seek_rowid`, `tests/unit/codegen_select_test.rs::rowid_equality_seeks_and_matches_oracle`, `tests/unit/codegen_select_test.rs::rowid_equality_seek_missing_row_returns_empty`
+**Tests:** `db-core:tests/unit/row_codegen_shape_test.rs::rowid_alias_equality_compiles_to_seek_rowid`, `db-core:tests/unit/row_codegen_shape_test.rs::bare_rowid_keyword_equality_compiles_to_seek_rowid`, `db-core:tests/unit/row_codegen_shape_test.rs::rowid_equality_against_parameter_compiles_to_seek_rowid`, `db-core:tests/unit/row_codegen_shape_test.rs::rowid_range_comparison_does_not_use_seek_rowid`, `db-core:tests/unit/row_codegen_shape_test.rs::non_rowid_column_equality_does_not_use_seek_rowid`, `tests/unit/codegen_select_test.rs::rowid_equality_seeks_and_matches_oracle`, `tests/unit/codegen_select_test.rs::rowid_equality_seek_missing_row_returns_empty`
 
 #### Scenario: DISTINCT probes an ephemeral index before emitting each row
 
@@ -701,7 +701,7 @@ pinned oracle, compared instruction-by-instruction.
   populated in all seven columns (`addr` matching the instruction's linear
   position, `p4` empty/blank when absent rather than a placeholder value)
 
-**Tests:** `tests/unit/vdbe_explain_test.rs::explain_renders_one_row_per_instruction_all_columns`
+**Tests:** `db-core:tests/unit/row_vdbe_explain_test.rs::explain_renders_one_row_per_instruction_all_columns`
 
 #### Scenario: EXPLAIN's p4 column renders the operand's display form, not its raw bytes
 
@@ -711,7 +711,7 @@ pinned oracle, compared instruction-by-instruction.
   shows `g%` — both are the same rendering the oracle itself produces via
   `EXPLAIN`, not an internal debug representation
 
-**Tests:** `tests/unit/vdbe_explain_test.rs::explain_p4_column_matches_oracle_display_form`
+**Tests:** `db-core:tests/unit/row_vdbe_explain_test.rs::explain_p4_column_matches_oracle_display_form`
 
 ### Requirement 11: Expression Emission — Control Flow, Not Boolean Values [MUST]
 
@@ -790,7 +790,7 @@ to produce NULL, not only 0/1.
   the jump-if-null is spelled as explicit `IsNull` operand probes ahead
   of the compare, which a bare target swap does not emit
 
-**Tests:** `tests/unit/codegen.rs::not_over_a_comparison_probes_for_null_instead_of_swapping_targets`, `tests/unit/codegen.rs::ne_probes_for_null_like_a_negated_eq`, `benchmark:parity/sqlite-rs/tests/parity/v02.rs::three_valued_logic_acceptance_and_output_match_over_null_rows`
+**Tests:** `db-core:tests/unit/row_codegen_shape_test.rs::not_over_a_comparison_probes_for_null_instead_of_swapping_targets`, `db-core:tests/unit/row_codegen_shape_test.rs::ne_probes_for_null_like_a_negated_eq`, `benchmark:parity/sqlite-rs/tests/parity/v02.rs::three_valued_logic_acceptance_and_output_match_over_null_rows`
 
 #### Scenario: NOT (x IN (...)) and x NOT IN (...) compile to the same program
 
@@ -801,7 +801,7 @@ to produce NULL, not only 0/1.
   `NOT IN`'s own unknown path already used — two spellings of one
   condition must not return different rows
 
-**Tests:** `tests/unit/codegen.rs::not_in_and_in_negated_compile_to_the_same_program`
+**Tests:** `db-core:tests/unit/row_codegen_shape_test.rs::not_in_and_in_negated_compile_to_the_same_program`
 
 #### Scenario: A condition in value context materializes true, false, or NULL
 
@@ -811,7 +811,7 @@ to produce NULL, not only 0/1.
   `Not` opcode (Requirement 6), and a comparison lowers to a jump-mode
   test whose unknown branch writes the `Null` opcode (Requirement 8)
 
-**Tests:** `tests/unit/codegen.rs::not_in_value_context_uses_the_not_opcode`, `tests/unit/codegen.rs::comparison_in_value_context_materializes_three_outcomes`, `tests/unit/codegen_expr_test.rs::walker_vectors_pass_through_the_compiled_path`
+**Tests:** `db-core:tests/unit/row_codegen_shape_test.rs::not_in_value_context_uses_the_not_opcode`, `db-core:tests/unit/row_codegen_shape_test.rs::comparison_in_value_context_materializes_three_outcomes`, `tests/unit/codegen_expr_test.rs::walker_vectors_pass_through_the_compiled_path`
 
 ### Requirement 12: Aggregate Opcodes [MUST]
 
