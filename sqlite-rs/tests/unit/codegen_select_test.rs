@@ -925,11 +925,10 @@ fn rowid_equality_against_bound_parameter_seeks() {
     std::fs::remove_file(&path).ok();
 }
 
-/// `rowid = a AND a = 2` scans: db-core 0.249.2 dropped constant
-/// propagation (t-rust-db/db-core#1114), so only a rowid compared with a
-/// constant seeks. The rows are still sqlite3's.
+/// `rowid = a AND a = 2` seeks: a term that fixes the column the rowid is
+/// compared with makes it a constant (t-rust-db/db-core#1116).
 #[test]
-fn rowid_equality_through_a_column_scans() {
+fn rowid_equality_through_a_column_seeks() {
     let (path, schema) = scratch_fixture_labeled("seek_rowid_propagated");
     let select = match parse_select("SELECT a, b, name FROM t WHERE rowid = a AND a = 2;") {
         ParseOutcome::Accepted(s) => *s,
@@ -938,12 +937,12 @@ fn rowid_equality_through_a_column_scans() {
     let program = compile_select(&select, &schema).expect("compiles");
     let rows = sqlite_rs::vdbe::explain(&program);
     assert!(
-        rows.iter().any(|r| r.opcode == "Rewind"),
-        "expected a scan: {rows:?}"
+        rows.iter().any(|r| r.opcode == "SeekRowid"),
+        "expected a seek: {rows:?}"
     );
     assert!(
-        !rows.iter().any(|r| r.opcode == "SeekRowid"),
-        "db-core propagates constants again: assert the seek for {rows:?}"
+        !rows.iter().any(|r| r.opcode == "Rewind"),
+        "expected no scan: {rows:?}"
     );
 
     let our = our_rows(
