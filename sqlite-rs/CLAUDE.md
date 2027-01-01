@@ -78,22 +78,9 @@ a trivial budget.
   spec-traceability conventions above). Full oracle parity (the former
   `tests/parity/`) lives only in t-rust-db/benchmark `parity/sqlite-rs`
   (ADR-0041); specs link it as `benchmark:parity/sqlite-rs/...`.
-- **Property tests live under `tests/proptest/`.** `tests/proptest/record_proptest.rs`,
-  `tests/proptest/semantics_proptest.rs`, `tests/proptest/tokenizer_proptest.rs`
-  are each declared as an explicit `[[test]]` in `Cargo.toml` (subdirectory
-  files aren't Cargo-auto-discovered — only direct children of `tests/`
-  are, which is why every non-top-level test file, `tests/unit/*`
-  included, needs its own `[[test]]` block). Each `[[test]]`'s `name`
-  stays the short form (`record_proptest`, not the path), so
-  `cargo test --test record_proptest` and the `test-proptest` Makefile
-  target are unaffected by where the file physically lives.
-  `tests/proptest/proptest-regressions/` sits alongside the property-test
-  files themselves — proptest derives that path from the source file's
-  own location via `file!()`, so it moves with the files, not
-  independently. Spec `Tests:` links use the full current path
-  (`tests/proptest/record_proptest.rs::prop_integer_i8_roundtrip`); update
-  them in the same PR as any future move so `tools/assurance.py` doesn't
-  report DEAD LINKs.
+- **Engine unit and property tests live in db-core** (#20). Spec `Tests:`
+  lines link them as `db-core:tests/...`; only tests that need the CLI or
+  the sqlite3 comparison corpus stay here.
 - **Performance benches live in t-rust-db/benchmark `perf/sqlite-rs`**
   (#22), next to the oracle parity suite (`parity/sqlite-rs`, ADR-0041):
   criterion tier-1 (`benches/engine.rs`, vs libsqlite3 via rusqlite),

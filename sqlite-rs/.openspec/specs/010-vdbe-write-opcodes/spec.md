@@ -52,7 +52,7 @@ RefCell<Pager>`)
 - WHEN `OpenWrite` runs
 - THEN it returns `Err(ExecError::NoDatabase { .. })`
 
-**Tests:** `src/vdbe/adapter.rs::open_write_on_a_read_only_connection_is_refused`
+**Tests:** `db-core:src/engine/row/adapter.rs::open_write_on_a_read_only_connection_is_refused`
 
 #### Scenario: A write program's committed changes are visible to an independent reader
 
@@ -64,7 +64,7 @@ RefCell<Pager>`)
   row inserted
 
 **Tests:**
-`tests/unit/vdbe_write_opcodes_test.rs::insert_round_trips_through_v1_reader_on_a_real_temp_file`
+`db-core:tests/unit/row_vdbe_write_opcodes_test.rs::insert_round_trips_through_v1_reader_on_a_real_temp_file`
 
 ### Requirement 2: MakeRecord affinity [MUST]
 
@@ -123,8 +123,8 @@ duplicate rowid surfaces as `ExecError::MalformedInstruction` wrapping
   a payload that decodes to `[Integer(42), Text("hello")]`
 
 **Tests:**
-`tests/unit/codegen_insert_test.rs::valid_row_round_trips`,
-`tests/unit/vdbe_write_opcodes_test.rs::insert_round_trips_through_v1_reader_on_a_real_temp_file`
+`db-core:tests/unit/row_codegen_insert_test.rs::valid_row_round_trips`,
+`db-core:tests/unit/row_vdbe_write_opcodes_test.rs::insert_round_trips_through_v1_reader_on_a_real_temp_file`
 
 ### Requirement 4: Delete (real cursor path) [MUST]
 
@@ -149,8 +149,8 @@ error rather than delete an arbitrary row.
   reports the table empty
 
 **Tests:**
-`tests/unit/codegen_delete_test.rs::rowid_equality_delete_removes_only_the_matching_row`,
-`tests/unit/vdbe_write_opcodes_test.rs::delete_removes_a_previously_inserted_row_from_the_on_disk_file`
+`db-core:tests/unit/row_codegen_delete_test.rs::rowid_equality_delete_removes_only_the_matching_row`,
+`db-core:tests/unit/row_vdbe_write_opcodes_test.rs::delete_removes_a_previously_inserted_row_from_the_on_disk_file`
 
 #### Scenario: Delete on an ephemeral cursor is unaffected by the real-cursor path
 
@@ -214,7 +214,7 @@ change here) — a future codegen ticket sets these operands once it knows.
 - WHEN `NewRowid` runs (no AUTOINCREMENT flag)
 - THEN register `P2` holds `Integer(1)`
 
-**Tests:** `tests/unit/codegen_insert_test.rs::omitted_rowid_alias_is_auto_assigned`
+**Tests:** `db-core:tests/unit/row_codegen_insert_test.rs::omitted_rowid_alias_is_auto_assigned`
 
 #### Scenario: NewRowid after an insert skips past the max existing rowid
 
@@ -223,7 +223,7 @@ change here) — a future codegen ticket sets these operands once it knows.
 - THEN register `P2` holds `Integer(6)`
 
 **Tests:**
-`tests/unit/vdbe_write_opcodes_test.rs::insert_round_trips_through_v1_reader_on_a_real_temp_file`
+`db-core:tests/unit/row_vdbe_write_opcodes_test.rs::insert_round_trips_through_v1_reader_on_a_real_temp_file`
 
 #### Scenario: AUTOINCREMENT-flagged NewRowid consults and bumps sqlite_sequence
 
@@ -287,7 +287,7 @@ before the row's own `Insert`, dispatching `ON CONFLICT`
 - THEN execution jumps to `P2`
 
 **Tests:**
-`tests/unit/codegen_insert_test.rs::valid_row_round_trips`
+`db-core:tests/unit/row_codegen_insert_test.rs::valid_row_round_trips`
 
 #### Scenario: INSERT rejects a duplicate UNIQUE key by default (ABORT)
 

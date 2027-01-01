@@ -422,7 +422,7 @@ The parser MUST accept all SQL that SQLite accepts, and reject all SQL that SQLi
 - WHEN parsed
 - THEN parse succeeds with SelectStmt AST
 
-**Tests:** `tests/unit/parser.rs::test_accept_select_star`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_accept_select_star`
 
 #### Scenario: Accept CTE
 
@@ -430,7 +430,7 @@ The parser MUST accept all SQL that SQLite accepts, and reject all SQL that SQLi
 - WHEN parsed
 - THEN parse succeeds with WithClause in SelectStmt
 
-**Tests:** `tests/unit/parser.rs::test_with_clause_single_cte`, `tests/unit/parser.rs::test_with_clause_multiple_ctes`, `tests/unit/parser.rs::test_with_clause_cte_with_column_list`, `tests/unit/parser.rs::test_with_clause_cte_referenced_in_from`, `tests/unit/parser.rs::test_with_recursive_parses`, `tests/unit/parser.rs::test_with_clause_printer_roundtrip`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_with_clause_single_cte`, `db-core:tests/unit/row_parser_test.rs::test_with_clause_multiple_ctes`, `db-core:tests/unit/row_parser_test.rs::test_with_clause_cte_with_column_list`, `db-core:tests/unit/row_parser_test.rs::test_with_clause_cte_referenced_in_from`, `db-core:tests/unit/row_parser_test.rs::test_with_recursive_parses`, `db-core:tests/unit/row_parser_test.rs::test_with_clause_printer_roundtrip`
 
 #### Scenario: Accept compound SELECT (UNION / UNION ALL)
 
@@ -438,7 +438,7 @@ The parser MUST accept all SQL that SQLite accepts, and reject all SQL that SQLi
 - WHEN parsed
 - THEN parse succeeds with each arm as a `CompoundSelect` (tagged `CompoundOp::Union`/`CompoundOp::UnionAll`) appended to `Select::compound`; `INTERSECT`/`EXCEPT` remain `Unsupported` (deferred to V7), both at the top level and inside an `EXISTS`/`IN (...)`/scalar subquery
 
-**Tests:** `tests/unit/parser.rs::test_accept_union_all`, `tests/unit/parser.rs::test_accept_multiple_union_all_arms`, `tests/unit/parser.rs::test_accept_union_all_with_trailing_order_by_limit`, `tests/unit/parser.rs::test_accept_union`, `tests/unit/parser.rs::test_accept_multiple_union_arms`, `tests/unit/parser.rs::test_accept_mixed_union_and_union_all_arms`, `tests/unit/parser.rs::test_union_inside_subquery_parses`, `tests/unit/parser.rs::test_unsupported_compound_select`, `tests/unit/parser.rs::test_compound_select_inside_subquery_is_unsupported_not_invalid`, `tests/unit/parser.rs::test_multi_column_in_rejects_compound_subquery`, `tests/corpus/parser_oracle_test.rs::parser_matches_oracle_three_way_outcome`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_accept_union_all`, `db-core:tests/unit/row_parser_test.rs::test_accept_multiple_union_all_arms`, `db-core:tests/unit/row_parser_test.rs::test_accept_union_all_with_trailing_order_by_limit`, `db-core:tests/unit/row_parser_test.rs::test_accept_union`, `db-core:tests/unit/row_parser_test.rs::test_accept_multiple_union_arms`, `db-core:tests/unit/row_parser_test.rs::test_accept_mixed_union_and_union_all_arms`, `db-core:tests/unit/row_parser_test.rs::test_union_inside_subquery_parses`, `db-core:tests/unit/row_parser_test.rs::test_unsupported_compound_select`, `db-core:tests/unit/row_parser_test.rs::test_compound_select_inside_subquery_is_unsupported_not_invalid`, `db-core:tests/unit/row_parser_test.rs::test_multi_column_in_rejects_compound_subquery`, `tests/corpus/parser_oracle_test.rs::parser_matches_oracle_three_way_outcome`
 
 #### Scenario: Window function is a deliberate Unsupported, not Invalid
 
@@ -446,7 +446,7 @@ The parser MUST accept all SQL that SQLite accepts, and reject all SQL that SQLi
 - WHEN parsed
 - THEN parse returns `Unsupported` (not `Invalid`) naming the window-function construct — the same not-yet-implemented-but-recognized pattern as compound SELECT's deferred `INTERSECT`/`EXCEPT`
 
-**Tests:** `tests/unit/parser.rs::test_window_function_parses_but_frames_are_unsupported`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_window_function_parses_but_frames_are_unsupported`
 
 #### Scenario: Reject trailing comma
 
@@ -454,7 +454,7 @@ The parser MUST accept all SQL that SQLite accepts, and reject all SQL that SQLi
 - WHEN parsed
 - THEN parse fails with error pointing to `FROM`
 
-**Tests:** `tests/unit/parser.rs::test_error_on_missing_columns`, `tests/corpus/parser_oracle_test.rs::parser_matches_oracle_three_way_outcome`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_error_on_missing_columns`, `tests/corpus/parser_oracle_test.rs::parser_matches_oracle_three_way_outcome`
 
 #### Scenario: SQL text corpus labels match real SQLite
 
@@ -470,7 +470,7 @@ The parser MUST accept all SQL that SQLite accepts, and reject all SQL that SQLi
 - WHEN parsed
 - THEN parse succeeds with `CreateTable`/`DropTable`/`CreateIndex`/`DropIndex` AST, including `REFERENCES`/`FOREIGN KEY` declarations (not enforced); `CREATE VIRTUAL TABLE`, `CREATE TEMP TABLE`, and `ON CONFLICT` resolution clauses are `Unsupported`, not `Invalid`
 
-**Tests:** `tests/unit/ddl_parser.rs::test_accept_create_table_basic`, `tests/unit/ddl_parser.rs::test_accept_create_index_basic`, `tests/unit/ddl_parser.rs::test_accept_drop_table`, `tests/unit/ddl_parser.rs::test_accept_drop_index`, `tests/unit/ddl_parser.rs::test_unsupported_create_table_references`
+**Tests:** `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_create_table_basic`, `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_create_index_basic`, `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_drop_table`, `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_drop_index`, `db-core:tests/unit/row_ddl_parser_test.rs::test_unsupported_create_table_references`
 
 #### Extraction process (#70)
 
@@ -534,7 +534,7 @@ The AST MUST represent all SQLite SQL constructs without loss of information.
 - WHEN parsed and unparsed
 - THEN output MUST include `AS alias`
 
-**Tests:** `tests/unit/parser.rs::test_preserve_column_alias`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_preserve_column_alias`
 
 #### Scenario: Preserve parentheses for precedence
 
@@ -542,7 +542,7 @@ The AST MUST represent all SQLite SQL constructs without loss of information.
 - WHEN parsed
 - THEN AST MUST represent grouping (not just operator precedence)
 
-**Tests:** `tests/unit/parser.rs::test_preserve_parens_for_precedence`, `tests/unit/parser.rs::test_roundtrip_fixpoint`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_preserve_parens_for_precedence`, `db-core:tests/unit/row_parser_test.rs::test_roundtrip_fixpoint`
 
 #### Scenario: CREATE/DROP TABLE/INDEX round-trip
 
@@ -550,7 +550,7 @@ The AST MUST represent all SQLite SQL constructs without loss of information.
 - WHEN printed via `Display` and reparsed
 - THEN the reparsed AST MUST equal the original
 
-**Tests:** `tests/unit/ddl_parser.rs::test_printer_roundtrip_create_table`, `tests/unit/ddl_parser.rs::test_printer_roundtrip_create_table_without_rowid`, `tests/unit/ddl_parser.rs::test_printer_roundtrip_create_index`, `tests/unit/ddl_parser.rs::test_printer_roundtrip_drop_table`, `tests/unit/ddl_parser.rs::test_printer_roundtrip_drop_index`
+**Tests:** `db-core:tests/unit/row_ddl_parser_test.rs::test_printer_roundtrip_create_table`, `db-core:tests/unit/row_ddl_parser_test.rs::test_printer_roundtrip_create_table_without_rowid`, `db-core:tests/unit/row_ddl_parser_test.rs::test_printer_roundtrip_create_index`, `db-core:tests/unit/row_ddl_parser_test.rs::test_printer_roundtrip_drop_table`, `db-core:tests/unit/row_ddl_parser_test.rs::test_printer_roundtrip_drop_index`
 
 #### Scenario: Accept CREATE VIEW / DROP VIEW
 
@@ -564,7 +564,7 @@ The AST MUST represent all SQLite SQL constructs without loss of information.
 
 **Implementation:** `db-core:src/parser/ast.rs::CreateView`, `db-core:src/parser/ast.rs::DropView`, `db-core:src/parser/row/grammar.rs::Parser::parse_create_view_stmt`, `db-core:src/parser/row/grammar.rs::Parser::parse_drop_view_stmt`
 
-**Tests:** `tests/unit/ddl_parser.rs::test_accept_create_view_simple`, `tests/unit/ddl_parser.rs::test_accept_create_view_with_column_list`, `tests/unit/ddl_parser.rs::test_accept_create_view_if_not_exists`, `tests/unit/ddl_parser.rs::test_printer_roundtrip_create_view`, `tests/unit/ddl_parser.rs::test_accept_drop_view`, `tests/unit/ddl_parser.rs::test_accept_drop_view_if_exists`
+**Tests:** `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_create_view_simple`, `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_create_view_with_column_list`, `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_create_view_if_not_exists`, `db-core:tests/unit/row_ddl_parser_test.rs::test_printer_roundtrip_create_view`, `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_drop_view`, `db-core:tests/unit/row_ddl_parser_test.rs::test_accept_drop_view_if_exists`
 
 ### Requirement 4: Error Messages [SHOULD]
 
@@ -578,7 +578,7 @@ Parse errors SHOULD include source location and helpful context.
 - WHEN parsed
 - THEN error SHOULD say "expected column or expression, found FROM at line 1, column 8"
 
-**Tests:** `tests/unit/parser.rs::test_error_on_missing_columns`
+**Tests:** `db-core:tests/unit/row_parser_test.rs::test_error_on_missing_columns`
 
 ### Requirement 5: Minimal DDL Reader Independence [MUST]
 

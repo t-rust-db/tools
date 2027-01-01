@@ -9,7 +9,7 @@
 //! pattern (`run_exec`/`run_query` against the real `sqlite-rs`
 //! binary) — the same pattern #388's `journal_mode` write-pragma
 //! testing left for the parser-level unit tests in
-//! `tests/unit/pragma_parser.rs`, but these pragmas have no VDBE/AST
+//! `db-core:tests/unit/row_pragma_parser_test.rs`, but these pragmas have no VDBE/AST
 //! path to unit-test in isolation, so the CLI surface *is* the
 //! surface under test.
 
