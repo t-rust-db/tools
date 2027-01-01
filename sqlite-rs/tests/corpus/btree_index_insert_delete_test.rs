@@ -6,19 +6,19 @@
 //! `PRAGMA integrity_check`s cleanly, and reads back identically via
 //! `select ... order by`. Follows `btree_insert_test.rs`'s pattern: seed
 //! the fixture by shelling out to the oracle directly, then write through
-//! `sqlite_rs::btree::{insert_entry, delete_entry}` and verify via the
+//! `db_core::storage::row::btree::{insert_entry, delete_entry}` and verify via the
 //! oracle.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::{delete_entry, delete_row, insert_entry, insert_row};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::record::encode_record;
-use sqlite_rs::record::{TextEncoding, Value};
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::storage::row::btree::{delete_entry, delete_row, insert_entry, insert_row};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::encode_record;
+use db_core::storage::row::record::{TextEncoding, Value};
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 use crate::oracle::{assert_integrity_check_ok, pinned_oracle, skip_no_oracle};
 
@@ -138,8 +138,11 @@ fn insert_single_entry_into_a_secondary_index() {
     );
 
     let pager_ro = Pager::open(&vfs, &db, page_size).unwrap();
-    let mut cursor =
-        sqlite_rs::btree::IndexCursor::new(pager_ro, header.usable_page_size(), index_root);
+    let mut cursor = db_core::storage::row::btree::IndexCursor::new(
+        pager_ro,
+        header.usable_page_size(),
+        index_root,
+    );
     let mut rows = Vec::new();
     let mut row = cursor.first().unwrap();
     while let Some(r) = row {
@@ -149,7 +152,9 @@ fn insert_single_entry_into_a_secondary_index() {
     assert_eq!(rows.len(), 2);
     let decoded: Vec<Vec<Value>> = rows
         .iter()
-        .map(|r| sqlite_rs::record::decode_record(&r.payload, TextEncoding::Utf8).unwrap())
+        .map(|r| {
+            db_core::storage::row::record::decode_record(&r.payload, TextEncoding::Utf8).unwrap()
+        })
         .collect();
     assert_eq!(decoded[0], secondary_key("existing", 1));
     assert_eq!(decoded[1], secondary_key("new row", 2));
@@ -215,8 +220,11 @@ fn bulk_insert_forces_index_splits_and_reads_back_in_order() {
     // ascending BINARY-collation order matches how many we inserted.
     let source_vfs = UnixVfs;
     let pager_ro = Pager::open(&source_vfs, &db, page_size).unwrap();
-    let mut cursor =
-        sqlite_rs::btree::IndexCursor::new(pager_ro, header.usable_page_size(), index_root);
+    let mut cursor = db_core::storage::row::btree::IndexCursor::new(
+        pager_ro,
+        header.usable_page_size(),
+        index_root,
+    );
     let mut rows = Vec::new();
     let mut row = cursor.first().unwrap();
     while let Some(r) = row {
@@ -226,8 +234,11 @@ fn bulk_insert_forces_index_splits_and_reads_back_in_order() {
     assert_eq!(rows.len() as i64, n);
     for i in 1..rows.len() {
         let prev =
-            sqlite_rs::record::decode_record(&rows[i - 1].payload, TextEncoding::Utf8).unwrap();
-        let cur = sqlite_rs::record::decode_record(&rows[i].payload, TextEncoding::Utf8).unwrap();
+            db_core::storage::row::record::decode_record(&rows[i - 1].payload, TextEncoding::Utf8)
+                .unwrap();
+        let cur =
+            db_core::storage::row::record::decode_record(&rows[i].payload, TextEncoding::Utf8)
+                .unwrap();
         let prev_b = match &prev[0] {
             Value::Text(s) => s.clone(),
             _ => panic!("expected text"),
@@ -302,8 +313,11 @@ fn delete_all_entries_leaves_an_empty_index() {
 
     let source_vfs = UnixVfs;
     let pager_ro = Pager::open(&source_vfs, &db, page_size).unwrap();
-    let mut cursor =
-        sqlite_rs::btree::IndexCursor::new(pager_ro, header.usable_page_size(), index_root);
+    let mut cursor = db_core::storage::row::btree::IndexCursor::new(
+        pager_ro,
+        header.usable_page_size(),
+        index_root,
+    );
     assert!(cursor.first().unwrap().is_none());
 
     std::fs::remove_dir_all(db.parent().unwrap()).unwrap();
@@ -376,7 +390,8 @@ fn without_rowid_table_insert_and_delete_round_trip() {
 
     let source_vfs = UnixVfs;
     let pager_ro = Pager::open(&source_vfs, &db, page_size).unwrap();
-    let mut cursor = sqlite_rs::btree::IndexCursor::new(pager_ro, header.usable_page_size(), root);
+    let mut cursor =
+        db_core::storage::row::btree::IndexCursor::new(pager_ro, header.usable_page_size(), root);
     let mut rows = Vec::new();
     let mut r = cursor.first().unwrap();
     while let Some(row) = r {
@@ -386,7 +401,9 @@ fn without_rowid_table_insert_and_delete_round_trip() {
     assert_eq!(rows.len(), 2);
     let decoded: Vec<Vec<Value>> = rows
         .iter()
-        .map(|r| sqlite_rs::record::decode_record(&r.payload, TextEncoding::Utf8).unwrap())
+        .map(|r| {
+            db_core::storage::row::record::decode_record(&r.payload, TextEncoding::Utf8).unwrap()
+        })
         .collect();
     assert_eq!(decoded[0], row("key1", "value one"));
     assert_eq!(decoded[1], row("key3", "value three"));
@@ -417,7 +434,10 @@ fn duplicate_key_insert_is_rejected_against_a_real_fixture() {
     let mut pager = Pager::open(&vfs, &db, page_size).unwrap();
     let key = secondary_key("x", 1);
     let err = insert_entry(&mut pager, &header, root, &key, TextEncoding::Utf8).unwrap_err();
-    assert!(matches!(err, sqlite_rs::btree::BtreeError::DuplicateKey));
+    assert!(matches!(
+        err,
+        db_core::storage::row::btree::BtreeError::DuplicateKey
+    ));
 
     std::fs::remove_dir_all(db.parent().unwrap()).unwrap();
 }
@@ -474,7 +494,8 @@ fn delete_then_reinsert_on_an_index_leaf_preserves_the_surviving_entry() {
     assert_integrity_check_ok(&oracle, &db);
 
     let pager_ro = Pager::open(&vfs, &db, page_size).unwrap();
-    let mut cursor = sqlite_rs::btree::IndexCursor::new(pager_ro, header.usable_page_size(), root);
+    let mut cursor =
+        db_core::storage::row::btree::IndexCursor::new(pager_ro, header.usable_page_size(), root);
     let mut rows = Vec::new();
     let mut row = cursor.first().unwrap();
     while let Some(r) = row {
@@ -483,7 +504,9 @@ fn delete_then_reinsert_on_an_index_leaf_preserves_the_surviving_entry() {
     }
     let decoded: Vec<Vec<Value>> = rows
         .iter()
-        .map(|r| sqlite_rs::record::decode_record(&r.payload, TextEncoding::Utf8).unwrap())
+        .map(|r| {
+            db_core::storage::row::record::decode_record(&r.payload, TextEncoding::Utf8).unwrap()
+        })
         .collect();
     assert_eq!(
         decoded,

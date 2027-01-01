@@ -23,15 +23,16 @@
 //! development (see the ticket's final report) as an informal sanity
 //! check, not as part of this automated suite.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::record::{decode_record, TextEncoding, Value};
-use sqlite_rs::vdbe::{execute_with_writable_db, Affinity, Instruction, Opcode, Program, P4};
-use sqlite_rs::vfs::{UnixVfs, Vfs};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::{decode_record, TextEncoding, Value};
+use db_core::storage::row::vfs::{UnixVfs, Vfs};
+use db_core::vm::row::{Affinity, Instruction, Opcode, Program, P4};
 
 fn scratch_db(label: &str) -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -115,7 +116,7 @@ fn insert_round_trips_through_v1_reader_on_a_real_temp_file() {
     ]);
 
     let pager = Pager::open(&vfs, &path, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     // Independent read: a fresh Pager/TableCursor over the same file,
     // opened after the writing Vm (and its Pager) has gone out of scope.
@@ -146,7 +147,7 @@ fn delete_removes_a_previously_inserted_row_from_the_on_disk_file() {
         Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
     let pager = Pager::open(&vfs, &path, page_size).unwrap();
-    execute_with_writable_db(&insert_program, pager, header).unwrap();
+    program::write(&insert_program, pager, header).unwrap();
 
     let delete_program = Program::new(vec![
         Instruction::new(Opcode::OpenWrite, 0, 1, 0),
@@ -155,7 +156,7 @@ fn delete_removes_a_previously_inserted_row_from_the_on_disk_file() {
         Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
     let pager = Pager::open(&vfs, &path, page_size).unwrap();
-    execute_with_writable_db(&delete_program, pager, header).unwrap();
+    program::write(&delete_program, pager, header).unwrap();
 
     let read_pager = Pager::open(&vfs, &path, page_size).unwrap();
     let mut cursor = TableCursor::new(read_pager, &header, 1);

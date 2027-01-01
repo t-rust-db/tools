@@ -5,18 +5,18 @@
 //! `sqlite3` opens, `PRAGMA integrity_check`s cleanly, and reads back
 //! identically. Follows `pager_write_test.rs`'s pattern: seed the fixture
 //! by shelling out to the oracle directly (`run_oracle` is read-only), then
-//! write through `sqlite_rs::btree::insert_row` and verify via the oracle.
+//! write through `db_core::storage::row::btree::insert_row` and verify via the oracle.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::{insert_row, TableCursor};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::record::{encode_record, TextEncoding, Value};
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::storage::row::btree::{insert_row, TableCursor};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::{encode_record, TextEncoding, Value};
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 use crate::oracle::{assert_integrity_check_ok, pinned_oracle, skip_no_oracle};
 

@@ -13,18 +13,18 @@
     clippy::indexing_slicing
 )]
 
+use db_core::engine::row::program;
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_statement;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::{read_schema, read_views};
-use sqlite_rs::vdbe::execute_transaction_step;
-use sqlite_rs::vfs::MemoryVfs;
+use db_core::codegen::row::compile_statement;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::{read_schema, read_views};
+use db_core::storage::row::vfs::MemoryVfs;
 
 fn empty_db(page_size: u32) -> (MemoryVfs, DatabaseHeader) {
     let mut page1 = vec![0u8; page_size as usize];
@@ -77,9 +77,9 @@ impl Db {
             (schemas, views)
         };
         let program = compile_statement(sql, &schemas, &views).unwrap();
-        let (rows, autocommit) = execute_transaction_step(
+        let db_core::engine::row::program::Step { rows, autocommit } = program::step(
             &program,
-            Rc::clone(&self.pager),
+            &Rc::clone(&self.pager),
             self.header,
             self.autocommit,
         )

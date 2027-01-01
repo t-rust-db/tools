@@ -14,18 +14,19 @@
 //! and read back with `TableCursor`/`decode_record`, mirroring
 //! `tests/unit/codegen_insert_test.rs`'s harness.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{compile_delete, compile_insert};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::parser::{parse_delete, parse_insert, ParseOutcome};
-use sqlite_rs::record::{decode_record, TextEncoding, Value};
-use sqlite_rs::schema::TableSchema;
-use sqlite_rs::vdbe::{execute_with_writable_db, ExecError};
-use sqlite_rs::vfs::{UnixVfs, Vfs};
+use db_core::codegen::row::{compile_delete, compile_insert};
+use db_core::parser::row::{parse_delete, parse_insert, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::{decode_record, TextEncoding, Value};
+use db_core::storage::row::schema::TableSchema;
+use db_core::storage::row::vfs::{UnixVfs, Vfs};
+use db_core::vm::row::ExecError;
 
 fn scratch_db(label: &str) -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -82,7 +83,7 @@ fn run_insert(
     let program = compile_insert(&insert, schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, path, page_size).unwrap();
-    execute_with_writable_db(&program, pager, *header).unwrap();
+    program::write(&program, pager, *header).unwrap();
 }
 
 fn run_delete(
@@ -99,7 +100,7 @@ fn run_delete(
     let program = compile_delete(&delete, schema).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, path, page_size).unwrap();
-    execute_with_writable_db(&program, pager, *header).map(|_| ())
+    program::write(&program, pager, *header).map(|_| ())
 }
 
 fn rows(
@@ -243,7 +244,7 @@ fn rowid_equality_delete_compiles_to_seek_rowid() {
         other => panic!("failed to parse: {other:?}"),
     };
     let program = compile_delete(&delete, &schema).unwrap();
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "SeekRowid"),
         "expected SeekRowid in the compiled program: {rows:?}"
@@ -270,7 +271,7 @@ fn compound_where_with_rowid_alias_equality_falls_back_to_scan() {
         other => panic!("failed to parse: {other:?}"),
     };
     let program = compile_delete(&delete, &schema).unwrap();
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "Rewind"),
         "expected the compound WHERE to still fall back to a full scan: {rows:?}"

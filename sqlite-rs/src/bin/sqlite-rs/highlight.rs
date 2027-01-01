@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Syntax highlighting for the line being edited (#558): keywords,
 //! strings, numbers, comments, dot-commands, colored while typing.
-//! Built on the real tokenizer ([`sqlite_rs::parser::tokenizer::Tokenizer`])
+//! Built on the real tokenizer ([`db_core::parser::row::tokenizer::Tokenizer`])
 //! so keyword/string/number spans match the parser's own idea of a
 //! token — never panics on malformed/partial input mid-edit. Plugged
 //! into db-cli's editor via its [`db_cli::Highlighter`] hook
 //! (t-rust-db/sqlite-rs#14), replacing db-cli's keyword-list default.
 
-use sqlite_rs::parser::tokenizer::{TokenKind, Tokenizer};
+use db_core::parser::row::tokenizer::{TokenKind, Tokenizer};
 
 const RESET: &str = "\x1b[0m";
 const BOLD_BLUE: &str = "\x1b[1;34m";

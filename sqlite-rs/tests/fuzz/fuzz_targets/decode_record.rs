@@ -4,7 +4,7 @@
 
 use libfuzzer_sys::fuzz_target;
 
-use sqlite_rs::record::{decode_record, TextEncoding};
+use db_core::storage::row::record::{decode_record, TextEncoding};
 
 // Directly discharges spec 003 Requirement 6's "Fuzz safety" scenario:
 // arbitrary bytes must decode to `Ok` or a structured `Err`, never panic.

@@ -5,18 +5,18 @@
 //!
 //! Run with: `cargo run --example read_database`
 
+use db_core::engine::row::program;
 use std::error::Error;
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{compile_select_with_catalog, resolve_from_table_schema};
-use sqlite_rs::dump;
-use sqlite_rs::format::format_query_value;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vdbe::execute_with_db;
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::codegen::row::{compile_select_with_catalog, resolve_from_table_schema};
+use db_core::engine::row::dump;
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::format::format_query_value;
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures/sample.db");
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         compile_select_with_catalog(&select, &table, &schemas).map_err(|e| e.to_string())?;
 
     let source: Rc<dyn PageSource> = Rc::new(pager);
-    let rows = execute_with_db(&program, source, header).map_err(|e| e.to_string())?;
+    let rows = program::read(&program, source, header).map_err(|e| e.to_string())?;
 
     println!("\nRows in users:");
     for row in rows {

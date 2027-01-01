@@ -14,7 +14,7 @@
 
 use std::collections::BTreeSet;
 
-use sqlite_rs::vdbe::Opcode;
+use db_core::vm::row::Opcode;
 
 /// Opcodes the pinned oracle emits for the harvest corpus that db-core's
 /// `vm::row` does not implement yet (sqlite-rs#56). sqlite3 compiles a

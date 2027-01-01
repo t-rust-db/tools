@@ -7,8 +7,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use sqlite_rs::parser::ast::*;
-use sqlite_rs::parser::{parse_pragma, ParseOutcome};
+use db_core::parser::ast::*;
+use db_core::parser::row::{parse_pragma, ParseOutcome};
 
 fn accept(src: &str) -> Pragma {
     match parse_pragma(src) {

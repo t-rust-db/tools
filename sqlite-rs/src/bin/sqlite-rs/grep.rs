@@ -3,7 +3,7 @@
 //! `grep [-F] [-i] [--blob=text|hex|skip] [--schema] [-H|-h] <pattern>
 //! <file>...`: searches every row/column of every table in one or more
 //! SQLite database files for a pattern, streaming rows through
-//! [`sqlite_rs::btree::TableCursor`] table-by-table rather than
+//! [`db_core::storage::row::btree::TableCursor`] table-by-table rather than
 //! materializing a whole table (spec 014-grep Requirement 5). This is
 //! the job `eirtools/sqlgrep` did before the trigram source-tree grep
 //! moved out to `t-rust-db/trigrep` (ADR-0043) — `grep` here is the
@@ -29,12 +29,12 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::rc::Rc;
 
+use db_core::engine::row::dump;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::record::{decode_record, Value};
+use db_core::storage::row::schema::{column_defs, column_type, read_schema, TableSchema};
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 use regex::RegexBuilder;
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::dump;
-use sqlite_rs::record::{decode_record, Value};
-use sqlite_rs::schema::{column_defs, column_type, read_schema, TableSchema};
-use sqlite_rs::vfs::{PageSource, UnixVfs};
 
 use crate::common::usage_error;
 
@@ -198,12 +198,12 @@ fn cell_text(v: &Value, blob_mode: BlobMode) -> Option<String> {
     match v {
         Value::Null => None,
         Value::Integer(i) => Some(i.to_string()),
-        Value::Real(r) => Some(sqlite_rs::format::format_real(*r)),
+        Value::Real(r) => Some(db_core::storage::row::format::format_real(*r)),
         Value::Text(s) => Some(s.to_string()),
         Value::Blob(b) => match blob_mode {
             BlobMode::Skip => None,
             BlobMode::Text => Some(String::from_utf8_lossy(b).into_owned()),
-            BlobMode::Hex => Some(sqlite_rs::format::format_blob(b)),
+            BlobMode::Hex => Some(db_core::storage::row::format::format_blob(b)),
         },
     }
 }
@@ -211,7 +211,7 @@ fn cell_text(v: &Value, blob_mode: BlobMode) -> Option<String> {
 /// Column indices with REAL type affinity — same rule `dump.rs`'s
 /// `real_affinity_columns` uses (issue #37); duplicated here in the
 /// small, public-API-only form since that helper is private to
-/// `sqlite_rs::dump`.
+/// `db_core::engine::row::dump`.
 fn real_affinity_columns(schema: &TableSchema) -> Vec<bool> {
     column_defs(schema)
         .iter()

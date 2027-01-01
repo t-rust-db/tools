@@ -335,7 +335,7 @@ Each layer MUST communicate only through its defined interface. No layer SHALL r
 - WHEN reading the row's content
 - THEN the B-tree MUST return raw bytes, not parsed columns
 
-**Tests:** `tests/unit/layer_isolation.rs::storage_is_reached_only_through_the_lib_rs_facade`
+**Tests:** enforced by the crate graph in `db-core` (`make check-sqlite-profile`, db-core ADR 0008)
 
 #### Scenario: VDBE does not know file format
 
@@ -343,7 +343,7 @@ Each layer MUST communicate only through its defined interface. No layer SHALL r
 - WHEN executing an `OpenRead` instruction
 - THEN the VDBE MUST call B-tree API, not pager API directly
 
-**Tests:** `tests/unit/layer_isolation.rs::vdbe_and_codegen_do_not_bypass_btree_for_storage_access`
+**Tests:** enforced in `db-core`, where `vm::row` cannot depend on storage (db-core ADR 0008, `make check-sqlite-profile`)
 
 ### Requirement 2: File Format Compatibility [MUST]
 

@@ -10,8 +10,11 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 
-[dependencies.sqlite-rs]
-path = "../.."
+[dependencies.db-core]
+git = "https://github.com/t-rust-db/db-core"
+tag = "v0.252.0"
+default-features = false
+features = ["parser-row", "vm-row", "storage-row"]
 
 [[bin]]
 name = "btree_cursor"
@@ -51,13 +54,6 @@ bench = false
 [[bin]]
 name = "scalar_functions"
 path = "fuzz_targets/scalar_functions.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "vdbe_exec"
-path = "fuzz_targets/vdbe_exec.rs"
 test = false
 doc = false
 bench = false

@@ -14,18 +14,19 @@
 //! not cross-checked against a second engine), so this runs under
 //! plain `make test`.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{compile_select, explain_query_plan};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::{read_schema, TableSchema};
-use sqlite_rs::vdbe::{execute_with_db, Opcode, Program};
-use sqlite_rs::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::{compile_select, explain_query_plan};
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::{read_schema, TableSchema};
+use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::vm::row::{Opcode, Program};
 
 fn scratch_db(label: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!(
@@ -73,7 +74,7 @@ fn run_rows(db: &Path, schema: &TableSchema, sql: &str) -> Vec<Vec<Value>> {
     file.read_at(&mut header_buf, 0).unwrap();
     let header = DatabaseHeader::parse(&header_buf).unwrap();
     let source = VfsPageSource::open(&vfs, db, header.page_size).unwrap();
-    execute_with_db(&program, Rc::new(source), header).unwrap()
+    program::read(&program, Rc::new(source), header).unwrap()
 }
 
 fn uses(program: &Program, opcode: Opcode) -> bool {
@@ -335,7 +336,7 @@ fn explain_query_plan_reports_in_list_as_a_search_using_index() {
     );
 }
 
-fn accepted_select(src: &str) -> sqlite_rs::parser::ast::Select {
+fn accepted_select(src: &str) -> db_core::parser::ast::Select {
     match parse_select(src) {
         ParseOutcome::Accepted(select) => *select,
         other => panic!("expected accept for {src:?}, got {other:?}"),

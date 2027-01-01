@@ -35,8 +35,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use sqlite_rs::parser::tokenizer::{TokenKind, Tokenizer};
-use sqlite_rs::parser::{parse_select, ParseOutcome};
+use db_core::parser::row::tokenizer::{TokenKind, Tokenizer};
+use db_core::parser::row::{parse_select, ParseOutcome};
 use std::path::{Path, PathBuf};
 
 /// Categories written by `tools/extract_sql_corpus.py`.

@@ -4,8 +4,8 @@
 
 use libfuzzer_sys::fuzz_target;
 
-use sqlite_rs::record::Value;
-use sqlite_rs::vdbe::call_function;
+use db_core::storage::row::record::Value;
+use db_core::vm::row::functions::call;
 
 const NAMES: &[&str] = &[
     "length", "upper", "lower", "substr", "abs", "coalesce", "ifnull", "nullif", "typeof", "hex",
@@ -70,5 +70,5 @@ fuzz_target!(|data: &[u8]| {
     let arity = (arity_byte as usize) % 5;
     let mut pos = 0;
     let args: Vec<Value> = (0..arity).map(|_| decode_value(rest, &mut pos)).collect();
-    let _ = call_function(name, &args);
+    let _ = call(name, &args);
 });

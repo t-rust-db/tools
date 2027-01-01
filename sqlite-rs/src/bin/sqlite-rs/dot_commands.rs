@@ -12,13 +12,13 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::dump::dump_database;
-use sqlite_rs::format::{format_blob, format_real};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::{read_schema, read_views};
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::engine::row::dump::dump_database;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::format::{format_blob, format_real};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::{read_schema, read_views};
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 use crate::tables::print_table_names;
 
@@ -146,7 +146,9 @@ fn print_index_sql(source: &Rc<dyn PageSource>, header: &DatabaseHeader, table: 
         return;
     };
     while let Some(r) = row {
-        if let Ok(values) = sqlite_rs::record::decode_record(&r.payload, header.text_encoding) {
+        if let Ok(values) =
+            db_core::storage::row::record::decode_record(&r.payload, header.text_encoding)
+        {
             if values.len() == 5 {
                 let kind = text(values.first());
                 let tbl_name = text(values.get(2));
@@ -227,7 +229,7 @@ pub(crate) fn print_dump(path: &Path, table: Option<&str>) {
 
 fn write_dump(
     out: &mut impl Write,
-    result: &sqlite_rs::dump::DumpResult,
+    result: &db_core::engine::row::dump::DumpResult,
     table: Option<&str>,
 ) -> io::Result<()> {
     writeln!(out, "BEGIN TRANSACTION;")?;

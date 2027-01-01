@@ -17,10 +17,10 @@
 #[allow(dead_code)]
 mod oracle;
 
+use db_core::storage::row::pager::journal::{page_checksum, JournalHeader, JOURNAL_HEADER_LEN};
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::vfs::{MemoryVfs, PageSource, Vfs};
 use oracle::{assert_integrity_check_ok, pinned_oracle, skip_no_oracle};
-use sqlite_rs::pager::journal::{page_checksum, JournalHeader, JOURNAL_HEADER_LEN};
-use sqlite_rs::pager::Pager;
-use sqlite_rs::vfs::{MemoryVfs, PageSource, Vfs};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -15,9 +15,10 @@
     clippy::arithmetic_side_effects
 )]
 
+use db_core::storage::row::record::Value;
+use db_core::vm::row::coerce::coerce_text_to_numeric;
+use db_core::vm::row::{apply_affinity, Affinity};
 use proptest::prelude::*;
-use sqlite_rs::record::Value;
-use sqlite_rs::vdbe::{apply_affinity, coerce_text_to_numeric, Affinity};
 
 fn arb_affinity() -> impl Strategy<Value = Affinity> {
     prop_oneof![

@@ -25,11 +25,13 @@ use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::header::JournalMode;
-use sqlite_rs::pager::checkpoint::checkpoint_passive;
-use sqlite_rs::pager::wal::{self, WalHeader, WalWriter};
-use sqlite_rs::pager::{Pager, PagerError};
-use sqlite_rs::vfs::{companion_path, AnyVfs, PageSource, UnixVfs, VfsError, WritablePageSource};
+use db_core::storage::row::header::JournalMode;
+use db_core::storage::row::pager::checkpoint::checkpoint_passive;
+use db_core::storage::row::pager::wal::{self, WalHeader, WalWriter};
+use db_core::storage::row::pager::{Pager, PagerError};
+use db_core::storage::row::vfs::{
+    companion_path, AnyVfs, PageSource, UnixVfs, VfsError, WritablePageSource,
+};
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 
@@ -100,7 +102,7 @@ pub(crate) fn declared_page_size(vfs: &UnixVfs, db: &std::path::Path) -> u32 {
 /// exercises for the main file/rollback-journal path.
 #[test]
 fn partial_frame_after_a_committed_one_is_ignored() {
-    let vfs = AnyVfs::new(sqlite_rs::vfs::MemoryVfs::new());
+    let vfs = AnyVfs::new(db_core::storage::row::vfs::MemoryVfs::new());
     let path = std::path::Path::new("/crash.db-wal");
     let page_size = 512u32;
 

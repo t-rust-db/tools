@@ -11,20 +11,20 @@
 //! fixture, and running the oracle's own `BEGIN ... ROLLBACK`/`COMMIT`
 //! script to build the "expected" side of each comparison).
 
+use db_core::engine::row::program;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_statement;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::record::decode_record;
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vdbe::execute_transaction_step;
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::codegen::row::compile_statement;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::decode_record;
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 
@@ -74,7 +74,7 @@ fn our_select_a(vfs: &UnixVfs, db: &Path, page_size: u32) -> String {
     while let Some(r) = row {
         let cols = decode_record(&r.payload, header.text_encoding).unwrap();
         let a = match &cols[0] {
-            sqlite_rs::record::Value::Integer(i) => i.to_string(),
+            db_core::storage::row::record::Value::Integer(i) => i.to_string(),
             other => panic!("expected column a to be an integer, got {other:?}"),
         };
         values.push(a);
@@ -108,8 +108,8 @@ fn run_our_session(vfs: &UnixVfs, db: &Path, page_size: u32, stmts: &[&str]) {
     let mut autocommit = true;
     for stmt in stmts {
         let program = compile_statement(stmt, &schemas, &[]).unwrap();
-        let (_, ac) =
-            execute_transaction_step(&program, Rc::clone(&pager), header, autocommit).unwrap();
+        let db_core::engine::row::program::Step { autocommit: ac, .. } =
+            program::step(&program, &Rc::clone(&pager), header, autocommit).unwrap();
         autocommit = ac;
     }
 }

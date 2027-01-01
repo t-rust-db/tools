@@ -21,8 +21,8 @@
 
 use std::path::Path;
 
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::schema::{column_defs, column_type, TableSchema, ViewSchema};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::schema::{column_defs, column_type, TableSchema, ViewSchema};
 
 /// One of the 9 recognized read-only introspection pragmas, already
 /// parsed out of its argument (if any).

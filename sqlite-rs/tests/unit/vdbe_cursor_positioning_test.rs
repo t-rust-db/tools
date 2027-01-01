@@ -27,13 +27,14 @@
 //!
 //! Same acceptance shape as `cursor_sorter_test.rs`'s #90 programs.
 
+use db_core::engine::row::program;
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::record::Value;
-use sqlite_rs::vdbe::{execute_with_db, Instruction, Opcode, Program};
-use sqlite_rs::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::vm::row::{Instruction, Opcode, Program};
 
 fn open_db(fixture: &str) -> (Rc<dyn PageSource>, DatabaseHeader) {
     let path = Path::new("tests/corpus/fixtures/btrees").join(fixture);
@@ -60,7 +61,7 @@ fn last_positions_cursor_at_highest_rowid_row() {
         /* 4 */ Instruction::new(Opcode::ResultRow, 0, 1, 0),
         /* 5 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute_with_db(&program, source, header).unwrap();
+    let rows = program::read(&program, source, header).unwrap();
 
     assert_eq!(rows, vec![vec![Value::Integer(3000)]]);
 }
@@ -80,7 +81,7 @@ fn last_jumps_past_body_when_table_empty() {
         /* 4 */ Instruction::new(Opcode::ResultRow, 0, 1, 0),
         /* 5 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = sqlite_rs::vdbe::execute(&program).unwrap();
+    let rows = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
 
     assert!(rows.is_empty());
 }
@@ -102,7 +103,7 @@ fn null_row_forces_null_reads_until_repositioned() {
         /* 7 */ Instruction::new(Opcode::Rewind, 0, 8, 0), // repositions past NullRow
         /* 8 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute_with_db(&program, source, header).unwrap();
+    let rows = program::read(&program, source, header).unwrap();
 
     assert_eq!(rows, vec![vec![Value::Null, Value::Null]]);
 }
@@ -121,7 +122,7 @@ fn null_row_forces_null_reads_until_repositioned() {
 /// arbitrary iteration order.
 #[test]
 fn idx_le_reports_malformed_instruction_against_ephemeral_cursor() {
-    use sqlite_rs::vdbe::P4;
+    use db_core::vm::row::P4;
 
     let program = Program::new(vec![
         /* 0 */ Instruction::new(Opcode::Init, 0, 1, 0),
@@ -129,7 +130,7 @@ fn idx_le_reports_malformed_instruction_against_ephemeral_cursor() {
         /* 2 */ Instruction::with_p4(Opcode::IdxLE, 0, 4, 0, P4::Int(0)),
         /* 3 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let err = sqlite_rs::vdbe::execute(&program).unwrap_err();
+    let err = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap_err();
     assert!(
         err.to_string().contains("IdxLE"),
         "expected an IdxLE malformed-instruction error, got: {err}"
@@ -157,7 +158,7 @@ fn program_targeting_ephemeral_index(opcode: Opcode) -> Program {
 
 fn assert_cursor_type_mismatch(opcode: Opcode, opcode_name: &str) {
     let program = program_targeting_ephemeral_index(opcode);
-    let err = sqlite_rs::vdbe::execute(&program).unwrap_err();
+    let err = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap_err();
     let message = err.to_string();
     assert!(
         message.contains(opcode_name),
@@ -191,7 +192,7 @@ fn idx_rowid_reports_malformed_instruction_when_unpositioned() {
         Instruction::new(Opcode::IdxRowid, 0, 0, 0), // no positioning opcode ran first
         /* 3 */ Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let err = execute_with_db(&program, source, header).unwrap_err();
+    let err = program::read(&program, source, header).unwrap_err();
     assert!(
         err.to_string().contains("IdxRowid"),
         "expected an IdxRowid malformed-instruction error, got: {err}"

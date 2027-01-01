@@ -11,13 +11,13 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::dump;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::schema::read_table_and_view_names;
-use sqlite_rs::schema::DdlError;
-use sqlite_rs::vdbe::like_match;
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::engine::row::dump;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::schema::read_table_and_view_names;
+use db_core::storage::row::schema::DdlError;
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
+use db_core::vm::row::functions::like_match;
 
 use crate::common::fatal;
 

@@ -5,19 +5,19 @@
 //!
 //! Run with: `cargo run --example query`
 
+use db_core::engine::row::program;
 use std::error::Error;
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{compile_select_with_catalog, resolve_from_table_schema};
-use sqlite_rs::dump;
-use sqlite_rs::format::format_query_value;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vdbe::execute_with_db_and_params;
-use sqlite_rs::vfs::{PageSource, UnixVfs};
+use db_core::codegen::row::{compile_select_with_catalog, resolve_from_table_schema};
+use db_core::engine::row::dump;
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::format::format_query_value;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{PageSource, UnixVfs};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures/sample.db");
@@ -41,7 +41,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Bind and run for a couple of different parameter values.
     for id in [1_i64, 3] {
-        let rows = execute_with_db_and_params(
+        let rows = program::read_with_params(
             &program,
             Rc::clone(&source),
             header,

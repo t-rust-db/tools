@@ -14,19 +14,20 @@
 //! `execute_with_writable_db` and read back with `TableCursor`/
 //! `decode_record`, mirroring `tests/unit/codegen_insert_test.rs`'s harness.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::{compile_insert, compile_update};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::parser::{parse_insert, parse_update, ParseOutcome};
-use sqlite_rs::record::{decode_record, TextEncoding, Value};
-use sqlite_rs::schema::{read_schema, TableSchema};
-use sqlite_rs::vdbe::{execute_with_writable_db, ExecError};
-use sqlite_rs::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::{compile_insert, compile_update};
+use db_core::parser::row::{parse_insert, parse_update, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::{decode_record, TextEncoding, Value};
+use db_core::storage::row::schema::{read_schema, TableSchema};
+use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::vm::row::ExecError;
 
 fn scratch_db(label: &str) -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -83,7 +84,7 @@ fn run_insert(
     let program = compile_insert(&insert, schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, path, page_size).unwrap();
-    execute_with_writable_db(&program, pager, *header).unwrap();
+    program::write(&program, pager, *header).unwrap();
 }
 
 fn run_update(
@@ -100,7 +101,7 @@ fn run_update(
     let program = compile_update(&update, schema).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, path, page_size).unwrap();
-    execute_with_writable_db(&program, pager, *header).map(|_| ())
+    program::write(&program, pager, *header).map(|_| ())
 }
 
 fn rows(
@@ -313,7 +314,7 @@ fn rowid_equality_update_compiles_to_seek_rowid() {
         other => panic!("failed to parse: {other:?}"),
     };
     let program = compile_update(&update, &schema).unwrap();
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "SeekRowid"),
         "expected SeekRowid in the compiled program: {rows:?}"
@@ -342,7 +343,7 @@ fn compound_where_with_rowid_alias_equality_falls_back_to_scan() {
         other => panic!("failed to parse: {other:?}"),
     };
     let program = compile_update(&update, &schema).unwrap();
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "Rewind"),
         "expected the compound WHERE to still fall back to a full scan: {rows:?}"
@@ -520,7 +521,7 @@ fn range_predicate_update_compiles_to_index_seek() {
         other => panic!("failed to parse: {other:?}"),
     };
     let program = compile_update(&update, &schema).unwrap();
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "SeekIndexGE"),
         "expected SeekIndexGE in the compiled program: {rows:?}"
@@ -597,7 +598,7 @@ fn range_predicate_update_without_indexed_set_uses_single_pass() {
         other => panic!("failed to parse: {other:?}"),
     };
     let program = compile_update(&update, &schema).unwrap();
-    let rows = sqlite_rs::vdbe::explain(&program);
+    let rows = db_core::vm::row::explain(&program);
     assert!(
         rows.iter().any(|r| r.opcode == "SeekIndexGE"),
         "expected SeekIndexGE in the compiled program: {rows:?}"
@@ -622,7 +623,7 @@ fn range_predicate_update_on_indexed_column_keeps_two_pass_plan() {
         other => panic!("failed to parse: {other:?}"),
     };
     let program = compile_update(&update, &schema).unwrap();
-    let rows_eqp = sqlite_rs::vdbe::explain(&program);
+    let rows_eqp = db_core::vm::row::explain(&program);
     assert!(
         rows_eqp.iter().any(|r| r.opcode == "OpenEphemeral"),
         "SET column intersects the scanned index — the two-pass \

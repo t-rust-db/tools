@@ -17,8 +17,9 @@
 
 use std::fs;
 
-use sqlite_rs::record::Value;
-use sqlite_rs::vdbe::{execute, Collation, Instruction, Opcode, Program, P4};
+use db_core::storage::row::record::Value;
+use db_core::value::Collation;
+use db_core::vm::row::{Instruction, Opcode, Program, P4};
 
 /// Looks up a vector by its exact `expr` field in one of spike 008's
 /// oracle corpora, returning `(type, value_quoted)`.
@@ -78,7 +79,7 @@ fn coercion_vectors_reproduce_through_hand_assembled_add() {
             Instruction::new(Opcode::ResultRow, 2, 1, 0),
             Instruction::new(Opcode::Halt, 0, 0, 0),
         ]);
-        let rows = execute(&program).unwrap();
+        let rows = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
         assert_eq!(rows, vec![vec![expected]], "expr {expr:?}");
     }
 }
@@ -95,7 +96,7 @@ fn real_addend_coercion_vector_reproduces_through_hand_assembled_add() {
         Instruction::new(Opcode::ResultRow, 2, 1, 0),
         Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute(&program).unwrap();
+    let rows = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
     assert_eq!(rows, vec![vec![expected]]);
 }
 
@@ -113,7 +114,7 @@ fn null_propagation_vector_reproduces_through_hand_assembled_add() {
         Instruction::new(Opcode::ResultRow, 2, 1, 0),
         Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute(&program).unwrap();
+    let rows = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
     assert_eq!(rows, vec![vec![expected]]);
 }
 
@@ -148,7 +149,7 @@ fn cross_type_comparison_vector_reproduces_through_hand_assembled_lt() {
         Instruction::new(Opcode::ResultRow, 2, 1, 0),
         Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute(&program).unwrap();
+    let rows = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
     assert_eq!(rows, vec![vec![expected]]);
 }
 
@@ -171,6 +172,6 @@ fn null_comparison_vector_takes_no_jump_through_hand_assembled_lt() {
         Instruction::new(Opcode::ResultRow, 2, 1, 0),
         Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);
-    let rows = execute(&program).unwrap();
+    let rows = db_core::vm::row::execute(&mut db_core::vm::row::Vm::new(), &program).unwrap();
     assert_eq!(rows, vec![vec![Value::Integer(0)]]);
 }

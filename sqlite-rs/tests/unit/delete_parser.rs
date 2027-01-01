@@ -9,8 +9,8 @@
     clippy::panic
 )]
 
-use sqlite_rs::parser::ast::*;
-use sqlite_rs::parser::{parse_delete, ParseOutcome};
+use db_core::parser::ast::*;
+use db_core::parser::row::{parse_delete, ParseOutcome};
 
 fn accept(src: &str) -> Delete {
     match parse_delete(src) {

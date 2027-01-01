@@ -22,12 +22,12 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::TextEncoding;
+use db_core::storage::row::vfs::{PageError, PageSource};
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::record::TextEncoding;
-use sqlite_rs::vfs::{PageError, PageSource};
 
 const PAGE_SIZE: usize = 512;
 const LEAF_TABLE: u8 = 0x0d;

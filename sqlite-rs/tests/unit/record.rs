@@ -1,6 +1,6 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
-//! Black-box tests of `sqlite_rs::record::*` — only public paths, exactly as
+//! Black-box tests of `db_core::storage::row::record::*` — only public paths, exactly as
 //! an external consumer of the crate would see them. Note: `decode_serial_value`
 //! is intentionally not used here — it was demoted to `pub(crate)` as internal
 //! plumbing (its only caller was `decode_record` itself).
@@ -13,7 +13,9 @@
     clippy::arithmetic_side_effects
 )]
 
-use sqlite_rs::record::{decode_record, decode_varint, RecordError, TextEncoding, Value};
+use db_core::storage::row::record::{
+    decode_record, decode_varint, RecordError, TextEncoding, Value,
+};
 
 /// Minimal varint encoder for building test payloads (mirrors the decoder's
 /// bit layout; only used to construct fixtures — this is test-only code,

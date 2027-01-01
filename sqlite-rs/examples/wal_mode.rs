@@ -9,20 +9,20 @@
 //!
 //! Run with: `cargo run --example wal_mode`
 
+use db_core::engine::row::program;
 use std::cell::RefCell;
 use std::error::Error;
 use std::path::Path;
 use std::rc::Rc;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_statement;
-use sqlite_rs::dump;
-use sqlite_rs::header::JournalMode;
-use sqlite_rs::pager::checkpoint::checkpoint_passive;
-use sqlite_rs::parser::split_statements;
-use sqlite_rs::schema::{read_schema, read_views};
-use sqlite_rs::vdbe::execute_transaction_step;
-use sqlite_rs::vfs::{AnyVfs, UnixVfs};
+use db_core::codegen::row::compile_statement;
+use db_core::engine::row::dump;
+use db_core::parser::row::split_statements;
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::JournalMode;
+use db_core::storage::row::pager::checkpoint::checkpoint_passive;
+use db_core::storage::row::schema::{read_schema, read_views};
+use db_core::storage::row::vfs::{AnyVfs, UnixVfs};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures/empty.db");
@@ -59,8 +59,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             (schemas, views)
         };
         let program = compile_statement(&stmt, &schemas, &views).map_err(|e| e.to_string())?;
-        let (_, ac) = execute_transaction_step(&program, Rc::clone(&pager), header, autocommit)
-            .map_err(|e| e.to_string())?;
+        let db_core::engine::row::program::Step { autocommit: ac, .. } =
+            program::step(&program, &Rc::clone(&pager), header, autocommit)
+                .map_err(|e| e.to_string())?;
         autocommit = ac;
     }
 

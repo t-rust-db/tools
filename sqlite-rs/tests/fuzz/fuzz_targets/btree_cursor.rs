@@ -6,10 +6,10 @@ use std::rc::Rc;
 
 use libfuzzer_sys::fuzz_target;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::record::TextEncoding;
-use sqlite_rs::vfs::{PageError, PageSource};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::record::TextEncoding;
+use db_core::storage::row::vfs::{PageError, PageSource};
 
 /// Serves the same fuzz-supplied bytes (padded/truncated to `page_size`)
 /// for a small, fixed set of page numbers — enough for the fuzzer to

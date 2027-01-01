@@ -1,6 +1,6 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
-//! Black-box tests of `sqlite_rs::vfs::*` — only public paths, exactly as an
+//! Black-box tests of `db_core::storage::row::vfs::*` — only public paths, exactly as an
 //! external consumer of the crate would see them.
 
 #![allow(
@@ -13,7 +13,7 @@
 
 use std::path::Path;
 
-use sqlite_rs::vfs::{companion_path, MemoryVfs, Vfs, VfsError};
+use db_core::storage::row::vfs::{companion_path, MemoryVfs, Vfs, VfsError};
 
 #[test]
 fn memory_vfs_read_roundtrip() {

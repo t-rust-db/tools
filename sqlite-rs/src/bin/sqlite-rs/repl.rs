@@ -46,10 +46,10 @@ use std::rc::Rc;
 use db_cli::{run_repl_with_editor, OutputMode, Readline, Repl, ReplHandler, ReplOptions};
 use db_core::engine::row::RowEngine;
 use db_core::engine::{Cell, Engine};
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::parser::{ends_with_semicolon, split_statements};
-use sqlite_rs::record::Value;
-use sqlite_rs::schema::{read_schema, read_views, TableSchema, ViewSchema};
+use db_core::parser::row::{ends_with_semicolon, split_statements};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::record::Value;
+use db_core::storage::row::schema::{read_schema, read_views, TableSchema, ViewSchema};
 
 use crate::common::{create_if_missing, fatal};
 use crate::completion::SchemaCompleter;
@@ -270,7 +270,7 @@ impl ReplHandler for SqliteHandler {
 /// Renders `v` the way `mode.rs` does for `column`/`line` display.
 fn cell_string(v: &Value) -> String {
     let mut scratch = Vec::new();
-    sqlite_rs::format::write_query_value(&mut scratch, v);
+    db_core::storage::row::format::write_query_value(&mut scratch, v);
     String::from_utf8_lossy(&scratch).into_owned()
 }
 

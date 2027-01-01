@@ -6,8 +6,8 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use sqlite_rs::header::{DatabaseHeader, DEFAULT_PAGE_SIZE};
-use sqlite_rs::vfs::{UnixVfs, Vfs, VfsError};
+use db_core::storage::row::header::{DatabaseHeader, DEFAULT_PAGE_SIZE};
+use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsError};
 
 /// `sqlite3`'s `-csv` mode terminates every row — header included — with
 /// CRLF, per RFC 4180, and `export` matches it so its output is

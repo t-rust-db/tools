@@ -7,9 +7,9 @@
 //! these same fixtures; this file instead proves the cursor integrates
 //! correctly through the corpus harness's own fixture-path resolution.
 
-use sqlite_rs::btree::{IndexCursor, TableCursor};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::vfs::{UnixVfs, Vfs, VfsPageSource};
+use db_core::storage::row::btree::{IndexCursor, TableCursor};
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsPageSource};
 
 use crate::oracle::corpus_dir;
 
@@ -96,7 +96,7 @@ fn without_rowid_row_count_matches_oracle() {
 /// no fixture exercised that path on an index leaf until now.
 #[test]
 fn overflowing_index_key_reassembles_byte_identical_to_oracle() {
-    use sqlite_rs::record::{decode_record, TextEncoding, Value};
+    use db_core::storage::row::record::{decode_record, TextEncoding, Value};
 
     let mut cursor = open_index_cursor("overflow_index_key.db", 3);
     let row = cursor.first().unwrap().unwrap();

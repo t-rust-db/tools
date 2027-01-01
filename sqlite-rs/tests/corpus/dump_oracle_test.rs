@@ -21,9 +21,9 @@
 
 use crate::harness::{discover_fixtures, FAMILIES};
 use crate::oracle::{oracle_csv_output, oracle_list_output, pinned_oracle, skip_no_oracle};
-use sqlite_rs::dump::dump_database;
-use sqlite_rs::format::{format_csv_value, format_list_value};
-use sqlite_rs::vfs::UnixVfs;
+use db_core::engine::row::dump::dump_database;
+use db_core::storage::row::format::{format_csv_value, format_list_value};
+use db_core::storage::row::vfs::UnixVfs;
 
 #[test]
 fn dump_matches_sqlite3_list_mode_across_corpus() {

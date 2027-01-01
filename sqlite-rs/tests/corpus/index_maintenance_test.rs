@@ -11,20 +11,20 @@
 //! (a corrupt/stale index that integrity_check somehow missed would
 //! still answer these wrong).
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::update::compile_update;
-use sqlite_rs::codegen::{compile_delete, compile_insert};
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::parser::ast::Update;
-use sqlite_rs::parser::{parse_delete, parse_insert, parse_update, ParseOutcome};
-use sqlite_rs::schema::{read_schema, TableSchema};
-use sqlite_rs::vdbe::execute_with_writable_db;
-use sqlite_rs::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::update::compile_update;
+use db_core::codegen::row::{compile_delete, compile_insert};
+use db_core::parser::ast::Update;
+use db_core::parser::row::{parse_delete, parse_insert, parse_update, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::schema::{read_schema, TableSchema};
+use db_core::storage::row::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
 
 use crate::oracle::{assert_integrity_check_ok, pinned_oracle, skip_no_oracle};
 
@@ -116,7 +116,7 @@ fn insert_maintains_a_secondary_index() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -155,7 +155,7 @@ fn delete_maintains_a_secondary_index() {
     let program = compile_delete(&delete, &schema).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -194,7 +194,7 @@ fn update_maintains_a_secondary_index() {
     let program = compile_update(&update, &schema).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -246,7 +246,7 @@ fn update_reassigning_rowid_alias_maintains_the_index() {
     let program = compile_update(&update, &schema).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -291,7 +291,7 @@ fn insert_maintains_multiple_secondary_indexes() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -340,7 +340,7 @@ fn insert_maintains_a_multicolumn_index() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -383,7 +383,7 @@ fn insert_maintains_an_index_on_the_rowid_alias_column() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -430,7 +430,7 @@ fn insert_maintains_a_desc_index() {
         let program = compile_insert(&insert, &schema, None).unwrap();
         let vfs = UnixVfs;
         let pager = Pager::open(&vfs, &db, page_size).unwrap();
-        execute_with_writable_db(&program, pager, header).unwrap();
+        program::write(&program, pager, header).unwrap();
     }
 
     assert_integrity_check_ok(&oracle, &db);
@@ -475,7 +475,7 @@ fn insert_or_replace_removes_the_displaced_rows_index_entry() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     assert_eq!(
@@ -526,7 +526,7 @@ fn insert_update_delete_lifecycle_keeps_the_index_consistent() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
     assert_integrity_check_ok(&oracle, &db);
 
     let schema = table_schema(&db, &header, "t");
@@ -536,7 +536,7 @@ fn insert_update_delete_lifecycle_keeps_the_index_consistent() {
     };
     let program = compile_update(&update, &schema).unwrap();
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
     assert_integrity_check_ok(&oracle, &db);
 
     let schema = table_schema(&db, &header, "t");
@@ -546,7 +546,7 @@ fn insert_update_delete_lifecycle_keeps_the_index_consistent() {
     };
     let program = compile_delete(&delete, &schema).unwrap();
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
     assert_integrity_check_ok(&oracle, &db);
 
     assert_eq!(
@@ -612,7 +612,7 @@ fn insert_duplicate_key_into_unique_index_is_rejected() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    let err = execute_with_writable_db(&program, pager, header)
+    let err = program::write(&program, pager, header)
         .expect_err("a duplicate UNIQUE value must be rejected (#207)");
     assert!(
         format!("{err:?}").contains("UNIQUE"),
@@ -658,7 +658,7 @@ fn insert_into_autoincrement_table_maintains_its_index() {
     let program = compile_insert(&insert, &schema, None).unwrap();
     let vfs = UnixVfs;
     let pager = Pager::open(&vfs, &db, page_size).unwrap();
-    execute_with_writable_db(&program, pager, header).unwrap();
+    program::write(&program, pager, header).unwrap();
 
     assert_integrity_check_ok(&oracle, &db);
     // AUTOINCREMENT never reuses a rowid even after the table was

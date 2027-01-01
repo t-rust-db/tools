@@ -19,12 +19,12 @@
 
 use std::path::Path;
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::record::{decode_record, TextEncoding, Value};
-use sqlite_rs::schema::read_schema;
-use sqlite_rs::vfs::{UnixVfs, Vfs};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::{decode_record, TextEncoding, Value};
+use db_core::storage::row::schema::read_schema;
+use db_core::storage::row::vfs::{UnixVfs, Vfs};
 
 fn header_of(vfs: &UnixVfs, path: &Path) -> DatabaseHeader {
     let file = vfs.open_read(path).unwrap();

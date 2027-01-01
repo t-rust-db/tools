@@ -19,8 +19,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::pager::journal::JournalWriter;
-use sqlite_rs::vfs::{AnyVfs, PageSource, UnixVfs, Vfs, WritablePageSource};
+use db_core::storage::row::pager::journal::JournalWriter;
+use db_core::storage::row::vfs::{AnyVfs, PageSource, UnixVfs, Vfs, WritablePageSource};
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 

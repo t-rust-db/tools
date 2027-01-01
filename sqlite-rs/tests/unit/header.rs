@@ -1,6 +1,6 @@
 // Copyright 2026 Schuberg Philis
 // SPDX-License-Identifier: Apache-2.0
-//! Black-box tests of `sqlite_rs::header::*` — only public paths, exactly as
+//! Black-box tests of `db_core::storage::row::header::*` — only public paths, exactly as
 //! an external consumer of the crate would see them.
 
 #![allow(
@@ -13,7 +13,9 @@
 
 use std::path::Path;
 
-use sqlite_rs::header::{DatabaseHeader, HeaderError, JournalMode, VersionField, HEADER_LEN};
+use db_core::storage::row::header::{
+    DatabaseHeader, HeaderError, JournalMode, VersionField, HEADER_LEN,
+};
 
 fn fixture(family: &str, name: &str) -> Vec<u8> {
     let path = Path::new("tests/corpus/fixtures").join(family).join(name);

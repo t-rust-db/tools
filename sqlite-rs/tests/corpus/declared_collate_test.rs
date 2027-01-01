@@ -7,20 +7,21 @@
 //! `sqlite3` byte-for-byte. Same scratch-db-plus-oracle pattern
 //! `no_stats_optimizations_test.rs` uses.
 
+use db_core::engine::row::program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sqlite_rs::btree::TableCursor;
-use sqlite_rs::codegen::compile_select;
-use sqlite_rs::header::DatabaseHeader;
-use sqlite_rs::pager::Pager;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::record::Collation;
-use sqlite_rs::schema::{read_schema, TableSchema};
-use sqlite_rs::vdbe::{execute_with_db, Opcode};
-use sqlite_rs::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::codegen::row::compile_select;
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::btree::TableCursor;
+use db_core::storage::row::header::DatabaseHeader;
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::record::Collation;
+use db_core::storage::row::schema::{read_schema, TableSchema};
+use db_core::storage::row::vfs::{PageSource, UnixVfs, Vfs, VfsPageSource};
+use db_core::vm::row::Opcode;
 
 use crate::oracle::{pinned_oracle, skip_no_oracle};
 
@@ -94,16 +95,16 @@ fn our_rows(db: &Path, header: &DatabaseHeader, schema: &TableSchema, sql: &str)
     let vfs = UnixVfs;
     let source: Rc<dyn PageSource> =
         Rc::new(VfsPageSource::open(&vfs, db, header.page_size).unwrap());
-    let rows = execute_with_db(&program, source, *header).unwrap_or_else(|e| panic!("exec: {e}"));
+    let rows = program::read(&program, source, *header).unwrap_or_else(|e| panic!("exec: {e}"));
     rows.iter()
         .map(|row| {
             row.iter()
                 .map(|v| match v {
-                    sqlite_rs::record::Value::Null => String::new(),
-                    sqlite_rs::record::Value::Integer(i) => i.to_string(),
-                    sqlite_rs::record::Value::Real(r) => r.to_string(),
-                    sqlite_rs::record::Value::Text(s) => s.to_string(),
-                    sqlite_rs::record::Value::Blob(_) => "<blob>".to_string(),
+                    db_core::storage::row::record::Value::Null => String::new(),
+                    db_core::storage::row::record::Value::Integer(i) => i.to_string(),
+                    db_core::storage::row::record::Value::Real(r) => r.to_string(),
+                    db_core::storage::row::record::Value::Text(s) => s.to_string(),
+                    db_core::storage::row::record::Value::Blob(_) => "<blob>".to_string(),
                 })
                 .collect::<Vec<_>>()
                 .join("|")

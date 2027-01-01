@@ -26,8 +26,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use sqlite_rs::pager::Pager;
-use sqlite_rs::vfs::{PageSource, UnixVfs, Vfs};
+use db_core::storage::row::pager::Pager;
+use db_core::storage::row::vfs::{PageSource, UnixVfs, Vfs};
 
 use crate::oracle::{assert_integrity_check_ok, pinned_oracle, skip_no_oracle};
 

@@ -15,8 +15,8 @@
 
 use crate::harness::{discover_fixtures, FAMILIES};
 use crate::oracle::{oracle_csv_with_header_output, pinned_oracle, skip_no_oracle};
-use sqlite_rs::dump::dump_database;
-use sqlite_rs::vfs::UnixVfs;
+use db_core::engine::row::dump::dump_database;
+use db_core::storage::row::vfs::UnixVfs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};

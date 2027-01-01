@@ -16,7 +16,8 @@
 //! `#[ignore]` stub tagged with the V-block/ticket that will flip it, per
 //! CLAUDE.md's tier-stub-flip convention.
 
-use sqlite_rs::parser::tokenizer::Tokenizer;
+use db_core::engine::row::program;
+use db_core::parser::row::tokenizer::Tokenizer;
 
 /// The tokenizer must round-trip every token it produces and never
 /// panic on malformed input — this is the one Tier 1 clause already
@@ -36,8 +37,8 @@ fn t1_tokenizer_roundtrip_never_panics() {
 /// [`ParseOutcome`] contract (spec 002-parser Requirement 4).
 #[test]
 fn t1_select_core_accepts_and_rejects() {
-    use sqlite_rs::parser::error::ParseOutcome;
-    use sqlite_rs::parser::parse_select;
+    use db_core::parser::row::error::ParseOutcome;
+    use db_core::parser::row::parse_select;
 
     for accepted in [
         "SELECT * FROM t",
@@ -75,10 +76,10 @@ fn t1_select_core_accepts_and_rejects() {
 fn t1_expression_kernel_affinity_and_collation_vectors() {
     use std::cmp::Ordering;
 
-    use sqlite_rs::record::Value;
-    use sqlite_rs::vdbe::{
-        affinity_of, apply_affinity, compare, compare_text, Affinity, Collation,
-    };
+    use db_core::storage::row::record::Value;
+    use db_core::value::compare_text;
+    use db_core::value::Collation;
+    use db_core::vm::row::{affinity_of, apply_affinity, compare, Affinity};
 
     assert_eq!(affinity_of("INTEGER"), Affinity::Integer);
     assert_eq!(affinity_of("VARCHAR(10)"), Affinity::Text);
@@ -111,15 +112,15 @@ fn t1_expression_kernel_affinity_and_collation_vectors() {
 /// `tests/corpus/expr_vectors_test.rs::function_vectors_*`.
 #[test]
 fn t1_scalar_functions_match_oracle() {
-    use sqlite_rs::record::Value;
-    use sqlite_rs::vdbe::call_function;
+    use db_core::storage::row::record::Value;
+    use db_core::vm::row::functions::call;
 
-    assert_eq!(call_function("length", &[Value::Null]), Ok(Value::Null));
+    assert_eq!(call("length", &[Value::Null]), Ok(Value::Null));
     assert_eq!(
-        call_function("coalesce", &[Value::Null, Value::Null, Value::Integer(3)]),
+        call("coalesce", &[Value::Null, Value::Null, Value::Integer(3)]),
         Ok(Value::Integer(3))
     );
-    assert!(call_function("nope", &[]).is_err());
+    assert!(call("nope", &[]).is_err());
 }
 
 /// V2 phase 3C — codegen (#91): `parse_select` -> `compile_select` ->
@@ -133,13 +134,12 @@ fn t1_single_table_where_matches_oracle() {
     use std::process::Command;
     use std::rc::Rc;
 
-    use sqlite_rs::codegen::compile_select;
-    use sqlite_rs::header::DatabaseHeader;
-    use sqlite_rs::parser::{parse_select, ParseOutcome};
-    use sqlite_rs::record::Value;
-    use sqlite_rs::schema::TableSchema;
-    use sqlite_rs::vdbe::execute_with_db;
-    use sqlite_rs::vfs::{UnixVfs, Vfs, VfsPageSource};
+    use db_core::codegen::row::compile_select;
+    use db_core::parser::row::{parse_select, ParseOutcome};
+    use db_core::storage::row::header::DatabaseHeader;
+    use db_core::storage::row::record::Value;
+    use db_core::storage::row::schema::TableSchema;
+    use db_core::storage::row::vfs::{UnixVfs, Vfs, VfsPageSource};
 
     let path = std::env::temp_dir().join(format!(
         "sqlite_rs_tier1_where_test_{}.db",
@@ -184,7 +184,7 @@ fn t1_single_table_where_matches_oracle() {
     file.read_at(&mut header_buf, 0).unwrap();
     let header = DatabaseHeader::parse(&header_buf).unwrap();
     let source = VfsPageSource::open(&vfs, &path, header.page_size).unwrap();
-    let rows = execute_with_db(&program, Rc::new(source), header).unwrap();
+    let rows = program::read(&program, Rc::new(source), header).unwrap();
 
     assert_eq!(rows, vec![vec![Value::Integer(1)], vec![Value::Integer(3)]]);
 }
@@ -194,9 +194,9 @@ fn t1_single_table_where_matches_oracle() {
 /// lives in `tests/unit/vdbe_explain_test.rs`.
 #[test]
 fn t1_explain_prints_bytecode() {
-    use sqlite_rs::vdbe::{explain, Instruction, Opcode};
+    use db_core::vm::row::{explain, Instruction, Opcode};
 
-    let program = sqlite_rs::vdbe::Program::new(vec![
+    let program = db_core::vm::row::Program::new(vec![
         Instruction::new(Opcode::Init, 0, 1, 0),
         Instruction::new(Opcode::Halt, 0, 0, 0),
     ]);

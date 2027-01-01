@@ -2,34 +2,11 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: clean help smoke test test-lib test-doc test-proptest test-isolation loc lint hooks-install check-deny check-audit check-license-headers update vendor sbom sbom-dev supply-chain check-grammar-drift check-mvl-limit version version-pin check-mod-files verification verify fixtures extract-sql-corpus test-corpus test-sqllogictest test-tcl test-tiers test-spikes test-mcdc mcdc-obligations assurance check-assurance traceability coverage check-coverage mutants fuzz-btree fuzz-wal fuzz-decode-record fuzz-parse-select fuzz-scalar-functions fuzz-vdbe-exec fuzz-semantics-compare fuzz-smoke spike-001 spike-002 spike-003 spike-004 spike-005 spike-006 spike-007 spike-008 spike-009 opcodes silent-swallow docs docs-serve
+.PHONY: clean help smoke test test-lib test-doc test-proptest loc lint hooks-install check-deny check-audit check-license-headers update vendor sbom sbom-dev supply-chain check-grammar-drift check-mvl-limit version version-pin check-mod-files verification verify fixtures extract-sql-corpus test-corpus test-sqllogictest test-tcl test-tiers test-spikes test-mcdc mcdc-obligations assurance check-assurance traceability coverage check-coverage mutants fuzz-btree fuzz-wal fuzz-decode-record fuzz-parse-select fuzz-scalar-functions fuzz-semantics-compare fuzz-smoke spike-001 spike-002 spike-003 spike-004 spike-005 spike-006 spike-007 spike-008 spike-009 opcodes silent-swallow docs docs-serve
 
-# Qualified-subset gate (issue #23). Boundary policy:
-#   - Tier 0 core (vfs, pager, header, record, btree, schema) now lives in
-#     db-storage's `row` module (t-rust-db/sqlite-rs#2-#7) and is that
-#     crate's to gate; `src/lib.rs` only re-exports it. The VFS `dyn`
-#     boundary (`Vfs`/`VfsFile`/`SharedLockGuard`) and the vendored `fcntl`
-#     FFI went with it; the `termios` half went with the line editor to
-#     db-cli (#14). Nothing in `src/` allows `unsafe` any more:
-#     `src/lib.rs` is `#![deny(unsafe_code)]` with no override anywhere.
-#   - src/vdbe/adapter.rs (the db-storage side of db-core's `vm::row`, #18)
-#     carries that same VFS boundary one level up, as `Rc<dyn PageSource>` (#90, permanent per ADR-0013,
-#     #114 considered and rejected). The erasure is the point:
-#     a `Vm` holds at most one `Option<VmDb>` page source and clones it
-#     cheaply into N open cursors, so they never contend over exclusive
-#     ownership of the file handle. Making `Vm` generic over `P: PageSource`
-#     instead would force `Vm::new()` — the no-database constructor every
-#     arithmetic/control/sorter program uses — to name a concrete `P`, drop
-#     its `Default` derive, and thread `<P: PageSource>` through every opcode
-#     handler. That trades a justified trait object for pervasive generic
-#     noise, so the boundary moves rather than the design.
-#   - tests/spike/** is exempt: spikes are throwaway by design.
-#
-# Everything NOT listed here is a hard claim. Tier 0 core in particular has
-# no exclusions: `src/btree.rs`'s `prev()` precondition is enforced with a
-# real `BtreeError::CursorNotPositioned` rather than a `debug_assert!`
-# precisely so the file stays limit-clean (and so the check survives into
-# release builds).
+# Qualified-subset gate (issue #23). The engine lives in db-core and is gated
+# there; this crate is the CLI (src/bin, an stdout/stderr I/O boundary, exempt)
+# and an empty library. tests/spike/** is exempt: spikes are throwaway.
 # Member of the tools workspace (t-rust-db/tools#7). Cargo would build into
 # the workspace's ../target, but the gates here, tools/*.py and CI all read
 # binaries and gate caches from ./target, so sqlite-rs keeps its own.
@@ -38,7 +15,7 @@ export CARGO_TARGET_DIR := $(CURDIR)/target
 LOCKFILE := ../Cargo.lock
 
 MVL_LIMIT ?= cargo-mvl-limit
-MVL_LIMIT_EXCLUDE := src/vdbe/adapter.rs src/bin/*
+MVL_LIMIT_EXCLUDE := src/bin/*
 
 COVERAGE_MIN := 80
 
@@ -84,9 +61,6 @@ test-doc: ## Just the doctests
 
 test-proptest: ## Just the property tests
 	cargo test --locked --test record_proptest
-
-test-isolation: ## Just the Tier 0 layer isolation guard (spec 001-architecture Req 1, #182)
-	cargo test --locked --test unit_layer_isolation
 
 test-corpus: ## Run the fixture corpus / oracle harness against a pinned real sqlite3 (see .openspec/specs/004-corpus)
 	cargo test --locked --test corpus
@@ -400,7 +374,7 @@ verify: check-coverage check-deny check-mvl-limit check-mod-files ## Full verifi
 # in db-core); override for a different slice, e.g.
 # `make mutants MUTANTS_FILE='src/codegen/*.rs'`. Paths are relative to
 # this crate; cargo-mutants resolves them from the workspace root.
-MUTANTS_FILE ?= src/vdbe/*.rs
+MUTANTS_FILE ?= src/bin/sqlite-rs/*.rs
 mutants: ## Run cargo-mutants over $(MUTANTS_FILE), report to target/mutants.out (scoped — see comment above)
 	@command -v cargo-mutants >/dev/null 2>&1 || { \
 	  echo "error: cargo-mutants not found."; \
@@ -447,15 +421,11 @@ fuzz-scalar-functions: ## Run the scalar-function dispatch fuzz target (requires
 	@mkdir -p tests/fuzz/corpus/scalar_functions
 	cargo +nightly fuzz run --fuzz-dir tests/fuzz scalar_functions tests/fuzz/corpus/scalar_functions tests/fuzz/seeds/scalar_functions -- -max_total_time=$(FUZZ_SECONDS) -rss_limit_mb=4096
 
-fuzz-vdbe-exec: ## Run the VDBE opcode-execution fuzz target (requires cargo-fuzz + nightly; FUZZ_SECONDS to change duration; discharges spec 009's no-panic-totality obligation, #89)
-	@mkdir -p tests/fuzz/corpus/vdbe_exec
-	cargo +nightly fuzz run --fuzz-dir tests/fuzz vdbe_exec tests/fuzz/corpus/vdbe_exec tests/fuzz/seeds/vdbe_exec -- -max_total_time=$(FUZZ_SECONDS)
-
 fuzz-semantics-compare: ## Run the value-comparison total-order property fuzz target (requires cargo-fuzz + nightly; FUZZ_SECONDS to change duration; discharges spec 008 Req 2)
 	@mkdir -p tests/fuzz/corpus/semantics_compare
 	cargo +nightly fuzz run --fuzz-dir tests/fuzz semantics_compare tests/fuzz/corpus/semantics_compare tests/fuzz/seeds/semantics_compare -- -max_total_time=$(FUZZ_SECONDS)
 
-FUZZ_TARGETS := btree_cursor wal_frames decode_record parse_select scalar_functions vdbe_exec semantics_compare
+FUZZ_TARGETS := btree_cursor wal_frames decode_record parse_select scalar_functions semantics_compare
 FUZZ_SMOKE_SECONDS ?= 15
 
 fuzz-smoke: ## Short crash-only run of every fuzz target (CI gate; FUZZ_SMOKE_SECONDS per target, default 15s)

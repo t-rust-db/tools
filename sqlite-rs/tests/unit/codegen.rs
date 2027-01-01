@@ -20,10 +20,11 @@
     clippy::arithmetic_side_effects
 )]
 
-use sqlite_rs::codegen::compile_select;
-use sqlite_rs::parser::{parse_select, ParseOutcome};
-use sqlite_rs::schema::{IndexSchema, IndexedColumn, TableSchema};
-use sqlite_rs::vdbe::{Collation, Opcode, Program};
+use db_core::codegen::row::compile_select;
+use db_core::parser::row::{parse_select, ParseOutcome};
+use db_core::storage::row::schema::{IndexSchema, IndexedColumn, TableSchema};
+use db_core::value::Collation;
+use db_core::vm::row::{Opcode, Program};
 
 /// `columns` must list exactly what `sql`'s column-definition list
 /// declares — `column_index` resolves names against this vector while
