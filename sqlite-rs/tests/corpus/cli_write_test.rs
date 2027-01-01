@@ -806,3 +806,46 @@ fn a_corrupt_table_page_is_an_error_not_an_empty_table() {
         );
     }
 }
+
+/// #156: UPDATE goes through the cursor's `update_payload`. Every record
+/// size change (same, grow, shrink, spill to overflow pages and back) must
+/// leave the rows `sqlite3` would leave, with an intact b-tree.
+#[test]
+fn update_in_place_matches_sqlite3_for_every_payload_size_change() {
+    let Some(oracle) = pinned_oracle() else {
+        skip_no_oracle("update_payload parity");
+        return;
+    };
+    let seed = "CREATE TABLE t(a INTEGER, b TEXT); \
+         WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < 600) \
+         INSERT INTO t SELECT i, 'row-' || i FROM c;";
+    let overflow = format!("UPDATE t SET b = '{}' WHERE a = 250", "y".repeat(9000));
+    let updates = [
+        "UPDATE t SET a = a + 1 WHERE a > 100",
+        "UPDATE t SET b = b || '-a-noticeably-longer-value-than-before' WHERE a > 300",
+        "UPDATE t SET b = 'x' WHERE a < 200",
+        &overflow,
+        "UPDATE t SET b = 'short again' WHERE a = 250",
+    ];
+
+    let ours = scratch_db("update-payload-ours");
+    let theirs = scratch_db("update-payload-oracle");
+    oracle_select(&oracle, &ours, seed);
+    oracle_select(&oracle, &theirs, seed);
+
+    let dump = "SELECT rowid, a, b FROM t ORDER BY rowid";
+    for update in updates {
+        let output = run_exec(&ours, update);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        oracle_select(&oracle, &theirs, update);
+        assert_integrity_check_ok(&oracle, &ours);
+        assert_eq!(
+            oracle_select(&oracle, &ours, dump),
+            oracle_select(&oracle, &theirs, dump),
+        );
+    }
+}

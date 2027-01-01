@@ -195,6 +195,23 @@ impl Cursor for TableCursorAdapter {
         Ok(Some(true))
     }
 
+    fn update_payload(&mut self, rowid: i64, payload: &Rc<[u8]>) -> CursorResult<Option<bool>> {
+        let Some(writer) = self.writer.as_ref() else {
+            return Ok(None);
+        };
+        let updated = btree::update_row(
+            &mut writer.borrow_mut(),
+            &self.header,
+            self.root_page,
+            rowid,
+            payload,
+        );
+        // The rowid is unchanged, so only the cached payload is stale.
+        *self.payload.borrow_mut() = None;
+        updated.map_err(cursor_err)?;
+        Ok(Some(true))
+    }
+
     fn insert(&mut self, rowid: i64, values: Vec<Value>) -> CursorResult<bool> {
         let payload = crate::record::encode_record(&values, self.header.text_encoding);
         Ok(self
